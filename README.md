@@ -2,7 +2,7 @@
 
 [![PR Check](https://github.com/kzaky/software-factory-starter/actions/workflows/pr-check.yml/badge.svg?event=pull_request)](https://github.com/kzaky/software-factory-starter/actions/workflows/pr-check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Checks: 1,192](https://img.shields.io/badge/checks-1%2C192%20with%20no%20model%20key-brightgreen)
+![Checks: 1,197](https://img.shields.io/badge/checks-1%2C197%20with%20no%20model%20key-brightgreen)
 ![Runs on GitHub Actions](https://img.shields.io/badge/runs%20on-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![Agent: Claude Code Action](https://img.shields.io/badge/agent-Claude%20Code%20Action-D97757)
 ![Status: starter](https://img.shields.io/badge/status-starter-lightgrey)
@@ -24,7 +24,7 @@ It is a home-lab project. I have not run it at the scale of a large engineering 
 | | |
 |---|---|
 | **No key in this repository** | There is no model key, token or secret here. Nothing calls a model until you add your own credential as a repository secret. |
-| **You can run all of its tests without one** | 1,192 checks. None of them calls a model or the network. |
+| **You can run all of its tests without one** | 1,197 checks. None of them calls a model or the network. |
 | **The app is made up** | `backend/` and `frontend/` hold a tiny repair-job list for an imaginary bike shop. It is not hosted, and the deploy workflow deploys nothing. |
 | **The rules are a worked example** | The risk lists, role briefs and manuals were written for a larger app with integrations, client emails and a sync from an older system (called OldBook here). They are kept so you can see how specific such rules get. Replace them with yours. |
 | **The steps after the review run here, on a stub** | This repository sets `FACTORY_AGENT` to `review=stub`. The stub is a stand-in reviewer with no model and no credential. It posts a fixed comment, so the posting job, the labels, the required check and the fix-round cap run for real on every pull request. It is not a review and its comment says so. |
@@ -39,8 +39,8 @@ You need no key and no account setup:
 git clone https://github.com/kzaky/software-factory-starter && cd software-factory-starter
 pip install -r backend/requirements.txt
 
-python -m pytest .github backend -q -p no:cacheprovider      # 693 tests: scripts, workflow permissions, the app
-node .claude/hooks/guard.check.mjs                           # 362 checks on the local guard
+python -m pytest .github backend -q -p no:cacheprovider      # 694 tests: scripts, workflow permissions, the app
+node .claude/hooks/guard.check.mjs                           # 366 checks on the local guard
 bash .github/scripts/test_factory_fix_cap.sh                 # 104 checks on the fix-round cap
 node --test .github/scripts/live_check.test.mjs .github/scripts/live_check_report.test.mjs   # 33 tests
 (cd frontend && npm ci && npx tsc --noEmit)                  # the frontend's whole build
@@ -350,7 +350,7 @@ You also need the Claude GitHub app on the repository, the labels above, and a b
 .claude/
   skills/               the three step files, plus request, start, preview, ship for local sessions
   agents/               one pointer per role, for Claude Code subagents
-  hooks/guard.mjs       the local guard, and guard.check.mjs, its 362 checks
+  hooks/guard.mjs       the local guard, and guard.check.mjs, its 366 checks
 factory/roles/          the ten role briefs
 docs/
   FACTORY.md            the full reference

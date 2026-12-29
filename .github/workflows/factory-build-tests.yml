@@ -74,7 +74,7 @@ jobs:
       files: ${{ steps.files.outputs.files }}
     steps:
       # Trusted part first, before any of the build's code is on the machine.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: .factory-base
@@ -89,7 +89,7 @@ jobs:
           BEFORE: ${{ inputs.before }}
         run: python3 .factory-base/.github/factory/build_tests.py branch
       # The exact commit found above, with the default branch to compare with.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ steps.branch.outputs.sha }}
           path: work
@@ -115,11 +115,11 @@ jobs:
             echo "$mark"; } >> "$GITHUB_OUTPUT"
       # No pip or npm cache: the build's code runs below, and a cache it could
       # write would later be restored by runs on main.
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         if: steps.select.outputs.backend != '0'
         with:
           python-version: "3.11"
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         if: steps.select.outputs.frontend != '0'
         with:
           node-version: "20"

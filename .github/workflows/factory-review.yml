@@ -224,7 +224,7 @@ jobs:
       attempted: ${{ steps.second.outputs.attempted }}
       verdict: ${{ steps.second.outputs.verdict }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/actions/second-review
@@ -281,7 +281,7 @@ jobs:
       # pull request opened before a fix, and that older copy would run here.
       - name: Fetch the factory's review scripts from the default branch
         if: steps.cred.outputs.ok == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: .factory-base
@@ -309,7 +309,7 @@ jobs:
           rm -rf .factory-base
       # The pull request's newest commit, the one CI passed on (PR Check tests
       # it merged with main), so the review and the gate judge the same commit.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         if: steps.models.outputs.ready == 'true'
         with:
           ref: ${{ needs.find.outputs.sha }}
@@ -346,7 +346,7 @@ jobs:
       # are fetched.
       - name: Fetch the factory's agent action and role briefs from the default branch
         if: steps.models.outputs.ready == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: .factory-agent
@@ -432,7 +432,7 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -485,7 +485,7 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/scripts

@@ -32,7 +32,7 @@ jobs:
       allow: ${{ steps.cap.outputs.allow }}
     steps:
       # Always the script on main, never one from the pull request.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/scripts
@@ -71,7 +71,7 @@ jobs:
       actions: read # Required for Claude to read CI results on PRs
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           fetch-depth: 1
 
@@ -85,7 +85,7 @@ jobs:
       - name: Clear any copy of the agent action that came with the checkout
         run: rm -rf .factory-agent
       - name: Fetch the factory's agent action and role briefs from the default branch
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: .factory-agent

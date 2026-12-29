@@ -981,7 +981,7 @@ def test_no_job_runs_a_file_from_the_pull_request_with_a_write_token_or_secret()
     pr_checkout = next(s for s in jobs["review"]["steps"] if is_pr_checkout(s))
     assert pr_checkout["with"]["ref"] == PR_SHA_REF
     names = [s.get("id") or s.get("name") or s.get("uses") for s in jobs["review"]["steps"]]
-    assert names.index("models") < names.index("actions/checkout@v6")
+    assert names.index("models") < names.index("actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803")
     assert "rm -rf .factory-base" in next(s for s in jobs["review"]["steps"] if s.get("id") == "models")["run"]
 
 
