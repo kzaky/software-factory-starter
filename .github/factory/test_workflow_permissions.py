@@ -852,3 +852,22 @@ def test_a_workflow_run_job_never_checks_out_or_runs_the_pull_requests_code_with
     find = wf["jobs"]["find"]["steps"][0]
     assert find["env"]["RUN_REPO"] == "${{ github.event.workflow_run.head_repository.full_name }}"
     assert '[ "$RUN_REPO" = "$GH_REPO" ] || decide skip' in find["run"]
+
+
+def test_every_outside_action_is_pinned_to_a_commit():
+    # A version tag can be moved to different code; a commit hash cannot. Every
+    # action that is not this repository's own must name a full commit.
+    import re
+    files = glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")) \
+        + glob.glob(os.path.join(ROOT, ".github", "actions", "*", "action.yml"))
+    assert files
+    seen = 0
+    for path in files:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                m = re.match(r"\s*(?:-\s*)?uses:\s*(\S+)", line)
+                if not m or m.group(1).startswith("./"):
+                    continue
+                seen += 1
+                assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", m.group(1)), (os.path.basename(path), m.group(1))
+    assert seen

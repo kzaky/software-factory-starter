@@ -244,7 +244,7 @@ jobs:
       # The list the branch check compares with is taken now, after the wait,
       # not when the run started: a branch someone made or pushed while this
       # build waited is not this build's doing.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/factory
@@ -370,7 +370,7 @@ jobs:
           esac
       # Today's main, not main as it was when the run started: the build may
       # have waited for a free slot while other work merged.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -382,7 +382,7 @@ jobs:
       # .factory-base/.github/actions/second-review/risk_zone.py, never the
       # copy on its own branch, which it could have changed. The script reads
       # the rules from main's .github/CODEOWNERS (`git show origin/main:...`).
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           path: .factory-base
@@ -390,12 +390,12 @@ jobs:
           persist-credentials: false
       - name: Keep main's copy out of the build's commits
         run: echo ".factory-base/" >> .git/info/exclude
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "20"
           cache: npm
@@ -523,17 +523,17 @@ jobs:
       # the build job: this job holds id-token and the Claude credential, and
       # the build's branch is untrusted. So main is checked out first, and the
       # dependencies and the test database are installed and loaded from it.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.11"
           cache: pip
           cache-dependency-path: backend/requirements.txt
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "20"
           cache: npm
@@ -553,7 +553,7 @@ jobs:
         run: python3 .github/factory/build_tests.py branch
       # Only now the build's branch, over main's files. clean: false keeps
       # frontend/node_modules from the install above. Nothing in it runs here.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ steps.branch.outputs.branch }}
           fetch-depth: 0
@@ -674,7 +674,7 @@ jobs:
       pull-requests: read
       id-token: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: |
@@ -735,7 +735,7 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/factory
@@ -779,7 +779,7 @@ jobs:
     outputs:
       bad: ${{ steps.check.outputs.bad }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/factory
@@ -810,7 +810,7 @@ jobs:
       # On a refusal, an issue whose pull request is already open keeps its labels.
       pull-requests: read
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: .github/factory

@@ -21,7 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 WF = os.path.join(ROOT, ".github", "workflows")
 ACTION = os.path.join(ROOT, ".github", "actions", "factory-agent", "action.yml")
 CLAUDE = "anthropics/claude-code-action@"
-PIN = "anthropics/claude-code-action@v1"
+PIN = "anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23"  # v1.0.298
 
 # Which role each agent job asks for.
 CALLS = {

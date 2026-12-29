@@ -31,7 +31,7 @@ jobs:
       # The base branch's copy of the detector, never the pull request's own, so a
       # pull request cannot edit the detector to skip its own tests. Until the
       # script exists on main the run fails, and that fails closed (runs everything).
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.pull_request.base.sha }}
 
@@ -91,10 +91,10 @@ jobs:
         if: ${{ needs.changes.outputs.docs_only == 'true' }}
         run: echo "Only docs changed (docs/** or a root markdown file). Nothing to test."
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
         with:
           python-version: "3.11"
@@ -144,10 +144,10 @@ jobs:
         if: ${{ needs.changes.outputs.docs_only == 'true' }}
         run: echo "Only docs changed (docs/** or a root markdown file). Nothing to check."
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         if: ${{ needs.changes.outputs.docs_only != 'true' }}
         with:
           node-version: "20"

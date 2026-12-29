@@ -91,7 +91,7 @@ runs:
     - name: Plan (Claude Code)
       id: plan
       if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'plan'
-      uses: anthropics/claude-code-action@v1
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
       with:
         anthropic_api_key: ${{ inputs.anthropic_api_key }}
         claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
@@ -113,7 +113,7 @@ runs:
     - name: Build (Claude Code)
       id: build
       if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'build'
-      uses: anthropics/claude-code-action@v1
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
       env:
         FACTORY_APPROVED_BUILD: ${{ inputs.approved_build }}
       with:
@@ -135,7 +135,7 @@ runs:
     - name: Review (Claude Code)
       id: review
       if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'review'
-      uses: anthropics/claude-code-action@v1
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
       with:
         anthropic_api_key: ${{ inputs.anthropic_api_key }}
         claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
@@ -163,7 +163,7 @@ runs:
     - name: Ready (Claude Code)
       id: ready
       if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'ready'
-      uses: anthropics/claude-code-action@v1
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
       with:
         anthropic_api_key: ${{ inputs.anthropic_api_key }}
         claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
@@ -188,7 +188,7 @@ runs:
     - name: Mention (Claude Code)
       id: mention
       if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'mention'
-      uses: anthropics/claude-code-action@v1
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
       with:
         claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
         additional_permissions: |

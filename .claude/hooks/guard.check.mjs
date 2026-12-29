@@ -8,7 +8,22 @@ import { tmpdir } from "node:os";
 
 const guard = join(dirname(fileURLToPath(import.meta.url)), "guard.mjs");
 const calls = [];
-const run = (tool, input, env = {}, cwd = process.cwd()) => {
+// The guard refuses commits and pushes while `main` is checked out, so the
+// cases must not depend on the branch this file happens to be run from (a
+// fresh clone is on main). They run against two throwaway repositories: one on
+// a work branch, which is the default, and one on main.
+const tempRepo = (branch) => {
+  const dir = mkdtempSync(join(tmpdir(), "guard-repo-"));
+  const git = (args) => execSync(`git ${args}`, { cwd: dir, stdio: "ignore" });
+  git("init -q");
+  git(`symbolic-ref HEAD refs/heads/${branch}`);
+  git("-c user.name=check -c user.email=check@example.com commit -q --allow-empty -m init");
+  return dir;
+};
+const onBranch = tempRepo("work/guard-check");
+const onMain = tempRepo("main");
+process.on("exit", () => [onBranch, onMain].forEach((d) => rmSync(d, { recursive: true, force: true })));
+const run = (tool, input, env = {}, cwd = onBranch) => {
   calls.push(`${tool} ${JSON.stringify(input)} ${Object.keys(env).join(",")}`);
   const r = spawnSync("node", [guard], {
     input: JSON.stringify({ tool_name: tool, tool_input: input, cwd }),
@@ -452,6 +467,11 @@ const cases = [
   ].map(([want, command]) => [want, run("Bash", { command })]),
   ["block", run("Bash", { command: "echo x >> factory/roles/sre.md" }, approved)],
   ["block", run("Bash", { command: "echo x >> AGENTS.md" }, approved)],
+  // The branch rule itself, on a repository that has main checked out.
+  ["block", run("Bash", { command: "git commit -m \"Tidy models\"" }, {}, onMain)],
+  ["block", run("Bash", { command: "git merge work/guard-check" }, {}, onMain)],
+  ["block", run("Bash", { command: "git push -u origin work/guard-check" }, {}, onMain)],
+  ["allow", run("Bash", { command: "git checkout -b work/guard-check" }, {}, onMain)],
 ];
 let bad = 0;
 cases.forEach(([want, got], i) => { if (want !== got) { bad++; console.error(`case ${i + 1}: wanted ${want}, got ${got}: ${calls[i]}`); } });
