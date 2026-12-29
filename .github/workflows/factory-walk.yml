@@ -64,7 +64,7 @@ jobs:
             "a proposal is signed, and the project and its invoices are set up"
             "a project moves to its next phase, and its tasks get done"
             "an invoice goes overdue, and someone chases it"
-            "a project closes out, and the client hears from the studio"
+            "a project closes out, and the client hears from the shop"
           )
           # The one after the last walk, so a week that opens nothing skips no
           # workflow and a second run in a week repeats none. The first one if
@@ -86,7 +86,7 @@ jobs:
           - What happens to it when the booking, deal, project or invoice behind it is cancelled or changed?
 
           **Done means**
-          - [ ] The one gap that costs the studio most is planned as one small change, or the ticket is closed with what was checked.
+          - [ ] The one gap that costs the shop most is planned as one small change, or the ticket is closed with what was checked.
           BODY
           url=$(gh issue create --title "Workflow walk: $name" --body-file body.md --label from-queue --label needs-spec)
           n=${url##*/}
