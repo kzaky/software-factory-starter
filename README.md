@@ -2,7 +2,7 @@
 
 [![PR Check](https://github.com/kzaky/software-factory-starter/actions/workflows/pr-check.yml/badge.svg?event=pull_request)](https://github.com/kzaky/software-factory-starter/actions/workflows/pr-check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Checks: 1,190](https://img.shields.io/badge/checks-1%2C190%20with%20no%20model%20key-brightgreen)
+![Checks: 1,192](https://img.shields.io/badge/checks-1%2C192%20with%20no%20model%20key-brightgreen)
 ![Runs on GitHub Actions](https://img.shields.io/badge/runs%20on-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![Agent: Claude Code Action](https://img.shields.io/badge/agent-Claude%20Code%20Action-D97757)
 ![Status: starter](https://img.shields.io/badge/status-starter-lightgrey)
@@ -20,11 +20,12 @@ It is a home-lab project. I have not run it at the scale of a large engineering 
 | | |
 |---|---|
 | **No key in this repository** | There is no model key, token or secret here. Nothing calls a model until you add your own credential as a repository secret. |
-| **You can run all of its tests without one** | 1,190 checks. None of them calls a model or the network. |
+| **You can run all of its tests without one** | 1,192 checks. None of them calls a model or the network. |
 | **The app is made up** | `backend/` and `frontend/` hold a tiny repair-job list for an imaginary bike shop. It is not hosted, and the deploy workflow deploys nothing. |
 | **The rules are a worked example** | The risk lists, role briefs and manuals were written for a larger app with integrations, client emails and a sync from an older system (called OldBook here). They are kept so you can see how specific such rules get. Replace them with yours. |
-| **It has not run end to end here** | The workflows run in the private repository they came from. Here they have only been tested by the checks below. The three timed workflows stay off until the repository variable `FACTORY_SCHEDULES` is `on`, and the live check until `FACTORY_LIVE_CHECK` is `on`. |
-| **Two checks are red or missing here on purpose** | This repository has no model credential and is not meant to run. So every pull request shows "Factory review verdict" in red: a review that did not run is never read as a pass. And "Sensitive files approved" does not start, because GitHub blocks `pull_request_target` on public repositories until an Actions policy allows it. |
+| **The steps after the review run here, on a stub** | This repository sets `FACTORY_AGENT` to `review=stub`. The stub is a stand-in reviewer with no model and no credential. It posts a fixed comment, so the posting job, the labels, the required check and the fix-round cap run for real on every pull request. It is not a review and its comment says so. |
+| **Plan and build have not run here** | They need a model credential and the Claude GitHub app, and this repository has neither. They run in the private repository this came from. Here they are covered by the tests below. The three timed workflows stay off until the repository variable `FACTORY_SCHEDULES` is `on`, and the live check until `FACTORY_LIVE_CHECK` is `on`. |
+| **One check is missing here on purpose** | "Sensitive files approved" does not start, because GitHub blocks `pull_request_target` on public repositories until an Actions policy allows it. |
 
 ## Quick start
 
@@ -34,12 +35,34 @@ You need no key and no account setup:
 git clone https://github.com/kzaky/software-factory-starter && cd software-factory-starter
 pip install -r backend/requirements.txt
 
-python -m pytest .github backend -q -p no:cacheprovider      # 691 tests: scripts, workflow permissions, the app
+python -m pytest .github backend -q -p no:cacheprovider      # 693 tests: scripts, workflow permissions, the app
 node .claude/hooks/guard.check.mjs                           # 362 checks on the local guard
 bash .github/scripts/test_factory_fix_cap.sh                 # 104 checks on the fix-round cap
 node --test .github/scripts/live_check.test.mjs .github/scripts/live_check_report.test.mjs   # 33 tests
 (cd frontend && npm ci && npx tsc --noEmit)                  # the frontend's whole build
 ```
+
+### Try the rule that sorts a change
+
+The script that decides who must approve a change reads only the list of files it touches. Make two small commits and ask it:
+
+```bash
+git checkout -b try-it
+echo "// a comment" >> frontend/components/jobLabel.ts && git commit -qam "a label file"
+python3 .github/actions/second-review/risk_zone.py main HEAD     # green
+
+echo "# a comment" >> backend/app/jobs.py && git commit -qam "a backend file"
+python3 .github/actions/second-review/risk_zone.py main HEAD     # red, and it names the file
+git checkout main && git branch -D try-it
+```
+
+Green means a passing review is enough. Red means the owner has to approve that exact commit. The list of green paths is in [`.github/CODEOWNERS`](.github/CODEOWNERS).
+
+### Watch the gates run without a model
+
+Open a pull request against a fork that has the repository variable `FACTORY_AGENT` set to `review=stub`. The tests run, then the stub posts its fixed "Factory review" comment, the pull request gets `review:passed`, and the "Factory review verdict" check turns green for that commit. Add the label `stub:changes` and push a commit to see the other path: `review:changes`, a red check, and after two rounds the `needs-human` label.
+
+The stub calls every change red and reads no code. Use it to learn the wiring. Never set it on a repository whose merges matter.
 
 Then read three files, in this order: [`AGENTS.md`](AGENTS.md) (the rules every agent starts from), [`.github/factory/factory_output.py`](.github/factory/factory_output.py) (how an agent's request is checked before anything is written), and [`.github/actions/second-review/risk_zone.py`](.github/actions/second-review/risk_zone.py) (how a change is sorted by its files).
 
