@@ -24,6 +24,7 @@ It is a home-lab project. I have not run it at the scale of a large engineering 
 | **The app is made up** | `backend/` and `frontend/` hold a tiny repair-job list for an imaginary bike shop. It is not hosted, and the deploy workflow deploys nothing. |
 | **The rules are a worked example** | The risk lists, role briefs and manuals were written for a larger app with integrations, client emails and a sync from an older system (called OldBook here). They are kept so you can see how specific such rules get. Replace them with yours. |
 | **It has not run end to end here** | The workflows run in the private repository they came from. Here they have only been tested by the checks below. The three timed workflows stay off until the repository variable `FACTORY_SCHEDULES` is `on`, and the live check until `FACTORY_LIVE_CHECK` is `on`. |
+| **Two checks are red or missing here on purpose** | This repository has no model credential and is not meant to run. So every pull request shows "Factory review verdict" in red: a review that did not run is never read as a pass. And "Sensitive files approved" does not start, because GitHub blocks `pull_request_target` on public repositories until an Actions policy allows it. |
 
 ## Quick start
 
@@ -290,6 +291,8 @@ All of these live in your repository's settings, never in a file.
 | Variable | `FACTORY_QUEUE_LIMIT` | Backlog items in flight at once. `0` pauses the queue | 3 |
 | Variable | `FACTORY_SCHEDULES` | `on` lets the timed workflows run | off |
 | Variable | `FACTORY_LIVE_CHECK` | `on` lets the live check run | off |
+
+On a public repository you also need to allow the `pull_request_target` event in the Actions policy, or "Sensitive files approved" will fail at startup ([GitHub's note](https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target)). A private repository needs nothing.
 
 You also need the Claude GitHub app on the repository, the labels above, and a branch rule on `main` that requires four checks: Tests, Frontend Type Check, Sensitive files approved, and Factory review verdict. "How it runs on GitHub" in [`docs/FACTORY.md`](docs/FACTORY.md) has the detail.
 
