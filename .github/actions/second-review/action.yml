@@ -1,0 +1,39 @@
+# Part of the factory. See docs/FACTORY.md.
+# Asks a reviewer from another vendor to read a red pull request. Read-only:
+# it posts nothing and changes nothing. It hands back a short verdict, which
+# factory-review.yml merges into the one "Factory review" comment.
+name: "Factory: second reviewer"
+description: "Second review of a red pull request by a model from another vendor. Read-only."
+inputs:
+  reviewer:
+    description: "vendor:model, from the repository variable FACTORY_SECOND_REVIEWER"
+    required: true
+  key:
+    description: "The vendor's API key, from the secret FACTORY_SECOND_REVIEWER_KEY"
+    required: false
+    default: ""
+  pr:
+    description: "Pull request number"
+    required: true
+  token:
+    description: "A read-only GitHub token, to read the diff and the issue"
+    required: true
+outputs:
+  attempted:
+    description: "true when this pull request is red and a second review was tried"
+    value: ${{ steps.run.outputs.attempted }}
+  verdict:
+    description: "The verdict as one line of JSON"
+    value: ${{ steps.run.outputs.verdict }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      env:
+        FACTORY_SECOND_REVIEWER: ${{ inputs.reviewer }}
+        FACTORY_SECOND_REVIEWER_KEY: ${{ inputs.key }}
+        PR: ${{ inputs.pr }}
+        GH_TOKEN: ${{ inputs.token }}
+        GH_REPO: ${{ github.repository }}
+      run: python3 "$GITHUB_ACTION_PATH/second_review.py"

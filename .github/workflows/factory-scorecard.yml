@@ -1,0 +1,98 @@
+# Part of the factory. See docs/factory-metrics.md.
+# Once a week the factory measures itself and posts the numbers on one issue,
+# "Factory scorecard". Read-only apart from that issue: no code is changed,
+# nothing is committed, and no AWS or production secret is available here.
+# Plain Python and shell: this job does not run Claude.
+name: "Factory: weekly scorecard"
+
+on:
+  schedule:
+    # Mondays at 13:07 UTC.
+    - cron: "7 13 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: factory-scorecard
+  cancel-in-progress: false
+
+jobs:
+  scorecard:
+    # Timed runs are off until the repository variable FACTORY_SCHEDULES is "on".
+    # A run started by hand always goes ahead.
+    if: github.event_name != 'schedule' || vars.FACTORY_SCHEDULES == 'on'
+    name: Post the scorecard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+    env:
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Always the default branch, even on a manual run from another branch,
+          # so the script that runs is the reviewed one. The token is not kept in .git/config.
+          # (The workflow file itself still comes from the branch the run was started on.)
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Work out the numbers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python .github/scripts/factory_scorecard.py > scorecard.md
+          cat scorecard.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Post to the "Factory scorecard" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Retry a read or an update a few times, in case GitHub is rate limiting.
+          # Not used for the two creates, which could be done twice.
+          retry() { local n; for n in 1 2 3 4; do "$@" && return 0; [ "$n" -lt 4 ] && sleep $((n * 20)); done; return 1; }
+          # The scorecard issue is the one this workflow's bot opened, with a
+          # hidden marker in its text. An issue a person opened is never
+          # touched, whatever its title. Closed by mistake: it is reopened.
+          retry gh api --paginate "repos/$GH_REPO/issues?state=all&per_page=100" \
+            --jq '.[] | select(has("pull_request") | not) | select(.user.login == "github-actions[bot]") | {number, state, body: ((.body // "") | if contains("<!-- factory-scorecard-issue -->") then "<!-- factory-scorecard-issue -->" else "" end), user: {login: .user.login}}' | jq -s . > issues.json
+          found=$(python .github/scripts/factory_scorecard.py pick-issue < issues.json)
+          num=${found%% *}
+          {
+            echo '<!-- factory-scorecard-issue -->'
+            echo "The factory's own numbers, posted every Monday morning. The newest is here; each week is also a comment below. What each number means: \`docs/factory-metrics.md\`."
+            echo
+            cat scorecard.md
+          } > body.md
+          jq -n --rawfile body body.md '{title: "Factory scorecard", body: $body, state: "open"}' > issue.json
+          if [ -z "$num" ]; then
+            num=$(jq 'del(.state)' issue.json | gh api "repos/$GH_REPO/issues" --input - --jq .number)
+            echo "Created issue #$num."
+            # Pinning needs more than this token may have. If it fails, pin it by hand once.
+            gh issue pin "$num" || echo "::warning::Could not pin issue #$num. Open it and choose 'Pin issue' once."
+          else
+            [[ "$num" =~ ^[0-9]+$ ]] || { echo "::error::Could not read the issue number."; exit 1; }
+            retry gh api -X PATCH "repos/$GH_REPO/issues/$num" --input issue.json >/dev/null
+            echo "Updated issue #$num (it was ${found##* })."
+          fi
+          # One comment per week. Running again in the same week rewrites
+          # that week's comment instead of adding another.
+          week=$(date -u +%G-W%V)
+          { echo "<!-- factory-scorecard-week $week -->"; cat scorecard.md; } > week.md
+          jq -n --rawfile body week.md '{body: $body}' > comment.json
+          retry gh api --paginate "repos/$GH_REPO/issues/$num/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]") | {id, body: ((.body // "")[0:80]), user: {login: .user.login}}' | jq -s . > comments.json
+          cid=$(python .github/scripts/factory_scorecard.py pick-comment "$week" < comments.json)
+          if [ -n "$cid" ]; then
+            retry gh api -X PATCH "repos/$GH_REPO/issues/comments/$cid" --input comment.json >/dev/null
+            echo "Updated the comment for $week on issue #$num."
+          else
+            gh api "repos/$GH_REPO/issues/$num/comments" --input comment.json >/dev/null
+            echo "Posted the scorecard for $week on issue #$num."
+          fi

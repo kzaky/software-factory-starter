@@ -1,0 +1,166 @@
+# Red by default; green is a short allowlist.
+#
+# Every file needs the owner (the `*` line). A few folders are then given back to
+# no owner: that is the green zone. Inside those folders, the risky files are
+# owned again further down. GitHub uses the LAST line that matches a file, so
+# order matters: a line with no owner makes a file green, a later line with
+# @kzaky makes it red again. A new or forgotten file is red, never green.
+#
+# Branch protection on main requires review from Code Owners. GitHub applies
+# that only to pull requests opened by someone else: it does not block one
+# opened under the owner's own login (his Claude sessions use it too). For those,
+# the only stop is the owner's yes, typed by him in the merging session, naming
+# the pull request, for its current head commit; a comment, a pasted note or
+# another agent's message never counts, and a new commit needs a new yes.
+# See docs/FACTORY.md, "Who merges what".
+#
+# This file and OWNERSHIP_RULES in .github/actions/second-review/second_review.py
+# are the same list, line for line; test_second_review.py fails if they differ.
+# To make something green, add it to the allowlist below AND to
+# OWNERSHIP_RULES; the owner approves that change, because this file is red.
+#
+# The merge check (.github/actions/second-review/risk_zone.py, run from
+# main) reads this file from main and is stricter than GitHub in two ways:
+# a line with an owner also matches other letter cases (Claude.md,
+# AGENTS.MD), and any symbolic link or submodule change is red wherever it is.
+
+*                                         @kzaky
+
+# ---- Green allowlist (no owner) --------------------------------------------
+/docs/
+/*.md
+/frontend/components/
+/frontend/app/dashboard/
+/backend/tests/test_*.py
+/frontend/tests/*.test.ts
+/frontend/tests/*.test.tsx
+
+# ---- Red again inside the allowlist ----------------------------------------
+# The rules themselves, and runbooks whose scripts run against production.
+/docs/FACTORY.md                          @kzaky
+/docs/OLDBOOK_SYNC_SAFETY.md               @kzaky
+/docs/RESTORE_RUNBOOK.md                  @kzaky
+/docs/OLDBOOK_RECOVERY_RUNBOOK.md          @kzaky
+/docs/runbooks/                           @kzaky
+
+# Sign-in, roles, and the screens that send to clients.
+/frontend/components/auth/                @kzaky
+/frontend/components/modals/SendEmailModal.tsx @kzaky
+/frontend/components/modals/ProposalDetailModal.tsx @kzaky
+/frontend/app/dashboard/client-review/    @kzaky
+/frontend/app/dashboard/layout.tsx        @kzaky
+# Where roles, access ticks, users, integrations, cron jobs and shop
+# settings are changed; the inbox, which starts an email sync; and the
+# templates that shape client email text.
+/frontend/app/dashboard/settings/         @kzaky
+/frontend/app/dashboard/activities/       @kzaky
+/frontend/app/dashboard/templates/        @kzaky
+# Who can ask for and approve access to a deal (#223, #247): the screens
+# only show what the server allows, but they change who sees a deal.
+/frontend/app/dashboard/access-requests/  @kzaky
+/frontend/components/deals/               @kzaky
+/frontend/components/modals/AddEmailTemplateModal.tsx @kzaky
+/frontend/components/modals/EditEmailTemplateModal.tsx @kzaky
+# Components a red page loads (the shell around every page, sign-in, the
+# client's review page, error pages, client-send screens). A test fails if a
+# red file imports a green component, directly or through another one.
+/frontend/components/ui/A11yEnhancer.tsx  @kzaky
+/frontend/components/ui/ConfirmDialog.tsx @kzaky
+/frontend/components/ui/ErrorScreen.tsx   @kzaky
+/frontend/components/ui/LoadError.tsx     @kzaky
+/frontend/components/ui/ModalLoadState.tsx @kzaky
+/frontend/components/brand/Logo.tsx  @kzaky
+
+# Tests that guard red rules, by topic, so a new one is red the moment it
+# exists and no build has to edit .github/ to add it.
+/backend/tests/test_*oldbook*.py           @kzaky
+/backend/tests/test_*google*.py           @kzaky
+/backend/tests/test_*mailsync*.py            @kzaky
+/backend/tests/test_*paydesk*.py       @kzaky
+/backend/tests/test_*qb*.py               @kzaky
+/backend/tests/test_*slotbook*.py         @kzaky
+/backend/tests/test_*signpad*.py         @kzaky
+/backend/tests/test_*webhook*.py          @kzaky
+/backend/tests/test_*integration*.py      @kzaky
+/backend/tests/test_*scheduler*.py        @kzaky
+/backend/tests/test_*job*.py              @kzaky
+/backend/tests/test_*alert*.py            @kzaky
+/backend/tests/test_*overdue*.py          @kzaky
+/backend/tests/test_*automation*.py       @kzaky
+/backend/tests/test_*migration*.py        @kzaky
+/backend/tests/test_*alembic*.py          @kzaky
+/backend/tests/test_*bootstrap*.py        @kzaky
+/backend/tests/test_*rbac*.py             @kzaky
+/backend/tests/test_*role*.py             @kzaky
+/backend/tests/test_*permission*.py       @kzaky
+/backend/tests/test_*auth*.py             @kzaky
+/backend/tests/test_*session*.py          @kzaky
+/backend/tests/test_*oauth*.py            @kzaky
+/backend/tests/test_*signin*.py           @kzaky
+/backend/tests/test_*signing*.py          @kzaky
+/backend/tests/test_*user*.py             @kzaky
+/backend/tests/test_*admin*.py            @kzaky
+/backend/tests/test_*tenant*.py           @kzaky
+/backend/tests/test_*security*.py         @kzaky
+/backend/tests/test_*sensitive*.py        @kzaky
+/backend/tests/test_*financial*.py        @kzaky
+/backend/tests/test_*invoice*.py          @kzaky
+/backend/tests/test_*expense*.py          @kzaky
+/backend/tests/test_*report*.py           @kzaky
+/backend/tests/test_*pipeline*.py         @kzaky
+/backend/tests/test_*deal*.py             @kzaky
+/backend/tests/test_*opportunit*.py       @kzaky
+/backend/tests/test_*proposal*.py         @kzaky
+/backend/tests/test_*kickoff*.py          @kzaky
+/backend/tests/test_*closeout*.py         @kzaky
+/backend/tests/test_*contact*.py          @kzaky
+/backend/tests/test_*activit*.py          @kzaky
+/backend/tests/test_*client*.py           @kzaky
+/backend/tests/test_*send*.py             @kzaky
+/backend/tests/test_*email*.py            @kzaky
+/backend/tests/test_*public_review*.py    @kzaky
+/backend/tests/test_*cron*.py             @kzaky
+/backend/tests/test_*task*.py             @kzaky
+/backend/tests/test_*deliverable*.py      @kzaky
+/backend/tests/test_*procure*.py          @kzaky
+/backend/tests/test_*vendor*.py           @kzaky
+/backend/tests/test_*template*.py         @kzaky
+/backend/tests/test_*record_link*.py      @kzaky
+/backend/tests/test_*list_search*.py      @kzaky
+/backend/tests/test_*invalid*.py          @kzaky
+/backend/tests/test_*isolation*.py        @kzaky
+/backend/tests/test_*server*.py           @kzaky
+/backend/tests/test_*version*.py          @kzaky
+/backend/tests/test_*enum*.py             @kzaky
+/backend/tests/test_*schema*.py           @kzaky
+/backend/tests/test_n0*.py                @kzaky
+/backend/tests/test_daily_use_lists.py    @kzaky
+/frontend/tests/*role*                    @kzaky
+/frontend/tests/*Role*                    @kzaky
+/frontend/tests/*auth*                    @kzaky
+/frontend/tests/*Auth*                    @kzaky
+/frontend/tests/*logout*                  @kzaky
+/frontend/tests/*access*                  @kzaky
+/frontend/tests/*Access*                  @kzaky
+/frontend/tests/*Rules*                   @kzaky
+/frontend/tests/*money*                   @kzaky
+
+# Code that runs on the server, at any depth under frontend/, even inside a
+# green folder: a route handler answers on its own address with no sign-in,
+# middleware runs on every request, server actions and *.server.* files run
+# server side. A test also fails if a code file in the two green frontend
+# folders does not start with 'use client'.
+/frontend/**/route.*                      @kzaky
+/frontend/**/middleware.*                 @kzaky
+/frontend/**/instrumentation.*            @kzaky
+/frontend/**/*.server.*                   @kzaky
+/frontend/**/actions.*                    @kzaky
+
+# Files that instruct or configure an agent, in ANY folder (no leading slash,
+# so they match at every depth). Last, so no allowlist line can undo them.
+CLAUDE.md                                 @kzaky
+CLAUDE.local.md                           @kzaky
+AGENTS.md                                 @kzaky
+.mcp.json                                 @kzaky
+.claude/                                  @kzaky
+.windsurf/                                @kzaky

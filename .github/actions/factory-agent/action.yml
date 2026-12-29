@@ -1,0 +1,289 @@
+# Part of the factory. See docs/FACTORY.md, "Which agent runs".
+#
+# The one place that knows which agent runtime does each factory role and how
+# it is called. A workflow says which role it needs (plan, build, review,
+# mention for @claude, or ready for a build's draft) and passes the
+# repository variable FACTORY_AGENT; this action maps the role to a runtime. Each role's tool limits, turn limit and
+# token live here, next to the runtime that uses them.
+#
+# FACTORY_AGENT:
+#   empty or "claude-code"   every role runs on Claude Code (the default)
+#   "review=<runtime>"       the review runs on <runtime>; every other role
+#                            stays on Claude Code
+#   anything else            the job fails and nothing runs
+#
+# Only the review may run on another runtime. The guard
+# (.claude/hooks/guard.mjs) is a Claude Code hook, and another runtime would
+# not run it, so plan, build and @claude stay on Claude Code. No other
+# runtime has an adapter yet: asking for one fails the review job, never
+# falls back to Claude by itself. docs/FACTORY.md says how to add one.
+name: "Factory agent"
+description: "Runs one factory role on the agent runtime the repository variable FACTORY_AGENT picks."
+inputs:
+  role:
+    description: "plan, build, review, mention (an @claude request), or ready (marks a build's draft ready, issue #181)."
+    required: true
+  runtime:
+    description: "The value of vars.FACTORY_AGENT. Empty means claude-code."
+    required: false
+    default: ""
+  prompt:
+    description: "What the agent is asked to do. Not used by mention, which answers the comment that called it."
+    required: false
+    default: ""
+  model:
+    description: "The model for plan, build and review, as the workflow picked it."
+    required: false
+    default: ""
+  approved_build:
+    description: "Build only: 1 when the owner started the build himself, otherwise empty. The guard reads it."
+    required: false
+    default: ""
+  anthropic_api_key:
+    description: "Claude credential (API key), from the repository secret."
+    required: false
+    default: ""
+  claude_code_oauth_token:
+    description: "Claude credential (subscription token), from the repository secret."
+    required: false
+    default: ""
+outputs:
+  usage:
+    description: "What the run used, as one line of JSON: role, model, then numbers only (turns, seconds, tokens, cost). Empty if it could not be read."
+    value: ${{ steps.usage.outputs.json }}
+runs:
+  using: composite
+  steps:
+    - name: Pick the runtime for this role
+      id: pick
+      shell: bash
+      env:
+        ROLE: ${{ inputs.role }}
+        AGENT: ${{ inputs.runtime }}
+      run: |
+        case "$ROLE" in
+          plan|build|review|mention|ready) ;;
+          *) echo "::error::Unknown factory role '$ROLE'. Expected plan, build, review, mention or ready. Nothing was run."; exit 1 ;;
+        esac
+        value="${AGENT:-claude-code}"
+        case "$value" in
+          claude-code) runtime=claude-code ;;
+          review=?*) if [ "$ROLE" = review ]; then runtime="${value#review=}"; else runtime=claude-code; fi ;;
+          *) echo "::error::The repository variable FACTORY_AGENT is '$value'. It must be empty, claude-code, or review=<runtime>: only the review may run on another runtime (docs/FACTORY.md, \"Which agent runs\"). Nothing was run."; exit 1 ;;
+        esac
+        case "$runtime" in
+          claude-code) ;;
+          *) echo "::error::FACTORY_AGENT asks for the review to run on '$runtime', and .github/actions/factory-agent has no adapter for it. Nothing was run. Delete the variable to go back to claude-code; docs/FACTORY.md, \"Which agent runs\", says how to add an adapter."; exit 1 ;;
+        esac
+        echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
+        echo "The $ROLE role runs on $runtime."
+
+    # ── Claude Code ──────────────────────────────────────────────────────────
+    # One step per role, each with exactly the settings the role had when the
+    # workflows called the Claude action themselves. Tests:
+    # .github/factory/test_workflow_permissions.py and test_factory_agent.py.
+
+    # Plan: read-only. This job's own token, never the Claude app's (which can
+    # comment, label and push). The queue starts it with the workflow's token.
+    - name: Plan (Claude Code)
+      id: plan
+      if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'plan'
+      uses: anthropics/claude-code-action@v1
+      with:
+        anthropic_api_key: ${{ inputs.anthropic_api_key }}
+        claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
+        github_token: ${{ github.token }}
+        allowed_bots: "github-actions[bot]"
+        prompt: ${{ inputs.prompt }}
+        # Temporary, while the factory is being proven: print the full run so a
+        # failed step can be diagnosed. Private repository; tokens are masked.
+        show_full_output: true
+        claude_args: >-
+          --model ${{ inputs.model }}
+          --max-turns 60
+          --disallowedTools "Edit,MultiEdit,NotebookEdit,Bash(git push:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(gh pr create:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(gh secret:*),Bash(gh api:*),Bash(aws:*)"
+          --allowedTools "Read,Glob,Grep,Task,Agent,Skill,Write,Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr list:*),Bash(gh pr view:*),Bash(git log:*),Bash(git diff:*),Bash(git show:*),Bash(ls:*),Bash(cat:*)"
+
+    # Build: pushes its own branch and opens its pull request with the Claude
+    # app's token, narrowed to issues: read. The guard reads
+    # FACTORY_APPROVED_BUILD: 1 only for a build the owner started himself.
+    - name: Build (Claude Code)
+      id: build
+      if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'build'
+      uses: anthropics/claude-code-action@v1
+      env:
+        FACTORY_APPROVED_BUILD: ${{ inputs.approved_build }}
+      with:
+        anthropic_api_key: ${{ inputs.anthropic_api_key }}
+        claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
+        allowed_bots: "github-actions[bot]"
+        additional_permissions: |
+          issues: read
+        prompt: ${{ inputs.prompt }}
+        branch_prefix: "factory/"
+        claude_args: >-
+          --model ${{ inputs.model }}
+          --max-turns 200
+          --allowedTools "Read,Glob,Grep,Edit,MultiEdit,Write,Task,Agent,Skill,Bash"
+          --disallowedTools "Bash(aws:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh issue comment:*),Bash(gh issue edit:*),Bash(gh issue close:*),Bash(gh secret:*),Bash(gh variable:*),Bash(gh workflow:*),Bash(gh api:*),Bash(gh repo:*),Bash(git push --force:*),Bash(git push -f:*),Bash(git tag:*),Bash(curl:*),Bash(wget:*)"
+
+    # Review: read-only, like plan. Pull requests opened by the factory itself
+    # come from a bot account.
+    - name: Review (Claude Code)
+      id: review
+      if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'review'
+      uses: anthropics/claude-code-action@v1
+      with:
+        anthropic_api_key: ${{ inputs.anthropic_api_key }}
+        claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
+        github_token: ${{ github.token }}
+        allowed_bots: "*"
+        # Temporary, while the factory is being proven (private repository; tokens are masked).
+        show_full_output: true
+        prompt: ${{ inputs.prompt }}
+        claude_args: >-
+          --model ${{ inputs.model }}
+          --max-turns 100
+          --disallowedTools "Edit,MultiEdit,NotebookEdit,Bash(git push:*),Bash(git commit:*),Bash(git checkout:*),Bash(git switch:*),Bash(gh pr create:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh secret:*),Bash(gh api:*),Bash(aws:*)"
+          --allowedTools "Read,Glob,Grep,Task,Agent,Skill,Write,Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh pr list:*),Bash(gh issue view:*),Bash(git log:*),Bash(git diff:*),Bash(git show:*),Bash(git blame:*),Bash(ls:*),Bash(cat:*)"
+
+    # Ready (issue #181): marks a factory build's draft pull request ready for
+    # review once its new tests passed. Only the Claude app's token can do it
+    # so that the review starts (GitHub runs no workflow for a change made
+    # with a workflow's own token). That token is narrowed to pull requests,
+    # contents write and issues read: GitHub refuses to take a pull request
+    # out of draft ("Resource not accessible by integration") unless the
+    # token can write contents (seen on #260, #261 and #262). The agent still
+    # cannot push: git is blocked and its one allowed command is
+    # gh pr ready. Three turns, and the workflow's fixed prompt: it reads
+    # nothing the build wrote.
+    - name: Ready (Claude Code)
+      id: ready
+      if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'ready'
+      uses: anthropics/claude-code-action@v1
+      with:
+        anthropic_api_key: ${{ inputs.anthropic_api_key }}
+        claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
+        allowed_bots: "github-actions[bot]"
+        additional_permissions: |
+          contents: write
+          issues: read
+        # Its output is one gh command's answer and reads nothing the build
+        # wrote, so it is shown in the log (it showed why drafts stayed
+        # drafts). The build role keeps its output hidden.
+        show_full_output: "true"
+        prompt: ${{ inputs.prompt }}
+        claude_args: >-
+          --model ${{ inputs.model }}
+          --max-turns 3
+          --allowedTools "Bash(gh pr ready:*)"
+          --disallowedTools "Edit,MultiEdit,Write,NotebookEdit,Task,Agent,Skill,WebFetch,WebSearch,Bash(git:*),Bash(gh pr merge:*),Bash(gh pr review:*),Bash(gh pr comment:*),Bash(gh pr edit:*),Bash(gh pr create:*),Bash(gh issue:*),Bash(gh api:*),Bash(gh secret:*),Bash(gh workflow:*),Bash(aws:*),Bash(curl:*),Bash(wget:*)"
+
+    # @claude on an issue or pull request: the Claude app's default token
+    # (docs/FACTORY.md, "What still holds a write token"), plus reading CI
+    # results. It does what the comment asks, so there is no prompt.
+    - name: Mention (Claude Code)
+      id: mention
+      if: steps.pick.outputs.runtime == 'claude-code' && inputs.role == 'mention'
+      uses: anthropics/claude-code-action@v1
+      with:
+        claude_code_oauth_token: ${{ inputs.claude_code_oauth_token }}
+        additional_permissions: |
+          actions: read
+
+    # What the run used (#273): turns, seconds, tokens and cost, as numbers
+    # only. It reads the action's run log and copies no text out of it. Shown
+    # on the run's summary page and as one notice line, and handed back as the
+    # `usage` output. It runs after a failed or cut-off agent step too, and it
+    # can never fail the job.
+    #
+    # A build runs this action from its working folder, and its agent has a
+    # shell on the same machine. This step makes it hard for that agent to put
+    # text of its own into the result; it does not make it impossible:
+    #   - the jq program is written out below (the runner reads this file
+    #     before the agent starts), not kept in a file next to it;
+    #   - whatever jq prints is used only if it is exactly the fixed names with
+    #     a number or null after each, so a changed jq or log is dropped whole;
+    #   - bash starts with no startup file (BASH_ENV and ENV are dropped before
+    #     bash reads them), as the build's "kept" job does, so a line the agent
+    #     added to the runner's environment file cannot run first.
+    # What is left: an agent on the same machine can still change where
+    # programs are found, or write false numbers into its own log. So whatever
+    # later stores or posts these numbers must check role, model and numbers
+    # again in a job the agent never touched (#273, slice 2).
+    - name: Record what the run used
+      id: usage
+      if: ${{ always() && steps.pick.outputs.runtime == 'claude-code' }}
+      shell: env -u BASH_ENV -u ENV bash --noprofile --norc {0}
+      env:
+        ROLE: ${{ inputs.role }}
+        MODEL: ${{ inputs.model }}
+        LOG: ${{ steps.plan.outputs.execution_file || steps.build.outputs.execution_file || steps.review.outputs.execution_file || steps.ready.outputs.execution_file || steps.mention.outputs.execution_file }}
+        PROGRAM: |
+          def num: if type == "number" and (isnan | not) and (isinfinite | not) and . >= 0 then . else null end;
+          def whole: num | if . == null then null else floor end;
+
+          (if type == "array" then . else [] end)
+          | (map(select(type == "object" and .type == "result")) | last) as $r
+          | ($r | if type == "object" then .usage else null end | if type == "object" then . else {} end) as $u
+          | if $r == null then {found: false}
+            else {
+              found: true,
+              turns: ($r.num_turns | whole),
+              seconds: ($r.duration_ms | num | if . == null then null else (. / 1000 | floor) end),
+              input_tokens: ($u.input_tokens | whole),
+              output_tokens: ($u.output_tokens | whole),
+              cache_read_tokens: ($u.cache_read_input_tokens | whole),
+              cache_write_tokens: ($u.cache_creation_input_tokens | whole),
+              cost_usd: ($r.total_cost_usd | num | if . == null then null else (. * 10000 | round / 10000) end)
+            }
+            end
+      run: |
+        set +e
+        case "$ROLE" in plan|build|review|mention|ready) ;; *) ROLE=unknown ;; esac
+        [[ "$MODEL" =~ ^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,99}$ ]] || MODEL=""
+        n='(null|[0-9]{1,12})'
+        d='(null|[0-9]{1,9}(\.[0-9]{1,4})?)'
+        shape="^\{\"found\":true,\"turns\":$n,\"seconds\":$n,\"input_tokens\":$n,\"output_tokens\":$n,\"cache_read_tokens\":$n,\"cache_write_tokens\":$n,\"cost_usd\":$d\}\$"
+        why="the run wrote no totals"
+        json=""
+        if [ -z "$LOG" ] || [ ! -f "$LOG" ]; then
+          why="the run wrote no log"
+        elif ! command -v jq >/dev/null 2>&1; then
+          why="jq is not installed on this machine"
+        else
+          json=$(jq -c "$PROGRAM" "$LOG" 2>/dev/null) || why="the run's log could not be read"
+          [ "$json" = '{"found":false}' ] && json=""
+        fi
+        if [ -n "$json" ] && ! [[ "$json" =~ $shape ]]; then
+          json=""
+          why="the totals were not in the expected shape"
+        fi
+        if [ -z "$json" ]; then
+          echo "Factory usage: not recorded for the $ROLE role ($why)."
+          exit 0
+        fi
+        show() { [ "$1" = null ] && echo "?" || echo "$1"; }
+        turns=${BASH_REMATCH[1]} secs=${BASH_REMATCH[2]} tin=${BASH_REMATCH[3]} tout=${BASH_REMATCH[4]}
+        cread=${BASH_REMATCH[5]} cwrite=${BASH_REMATCH[6]} cost=${BASH_REMATCH[7]}
+        if [ "$cost" = null ]; then price="cost not reported"; else price="cost \$$cost at API rates"; fi
+        line="turns $(show "$turns"), $(show "$secs") s, tokens in $(show "$tin") out $(show "$tout") cache read $(show "$cread") cache write $(show "$cwrite"), $price"
+        if [ -n "$MODEL" ]; then model_json="\"$MODEL\""; else model_json=null; fi
+        echo "json={\"role\":\"$ROLE\",\"model\":$model_json,${json#\{\"found\":true,}" >> "${GITHUB_OUTPUT:-/dev/null}"
+        echo "::notice title=Factory usage::role $ROLE, model ${MODEL:-not stated}, $line"
+        {
+          echo "### Factory usage: $ROLE"
+          echo ""
+          echo "Model: ${MODEL:-not stated}. ${line^}."
+          echo ""
+          echo "With a subscription token the cost is the price the same usage would have at API rates, not a charge."
+        } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+        exit 0
+
+    # ── Other runtimes ───────────────────────────────────────────────────────
+    # None yet. An adapter is for the review role only: add its step here with
+    # `if: steps.pick.outputs.runtime == '<name>' && inputs.role == 'review'`,
+    # and add '<name>' to the last case in "Pick the runtime" above. It gets
+    # the job's read-only token and no write tools, reads `inputs.prompt`, and
+    # writes its comment to factory-review-out/first-review.md, exactly as the
+    # Claude review does. See docs/FACTORY.md, "Which agent runs".

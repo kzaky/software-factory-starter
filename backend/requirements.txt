@@ -1,0 +1,3 @@
+# The made-up app has no runtime dependencies. These run its tests and the factory's own.
+pytest==7.4.4
+PyYAML==6.0.2

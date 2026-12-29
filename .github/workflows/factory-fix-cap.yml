@@ -1,0 +1,92 @@
+# Part of the factory. See docs/FACTORY.md, "The fix-round cap".
+# After a second review, count the "changes needed" verdicts on that pull
+# request. At the limit, label it needs-human and post a short summary.
+# Plain shell only: this job does not run Claude and holds no AWS or
+# production secret. The same script guards @claude fix requests in claude.yml.
+name: "Factory: fix-round cap"
+
+on:
+  # The review workflow finished. This is the trigger to rely on: it fires
+  # whichever token the review was posted with. A workflow_run job always
+  # uses the workflow and the script on main.
+  workflow_run:
+    workflows: ["Factory: second review"]
+    types: [completed]
+  # A review comment was posted. Sooner, and it also covers a review a person
+  # runs by hand. A comment posted with the workflow's own token starts no
+  # run, which is why this is not the only trigger.
+  issue_comment:
+    types: [created]
+
+jobs:
+  find:
+    name: Find the pull request
+    # A review run for a pull request, or a "Factory review" comment on a pull
+    # request from an account whose reviews count. The script checks again.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request')
+      || (github.event_name == 'issue_comment' && github.event.issue.pull_request
+        && startsWith(github.event.comment.body, '## Factory review')
+        && contains(fromJSON('["claude[bot]","github-actions[bot]","kzaky"]'), github.event.comment.user.login))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr: ${{ steps.find.outputs.pr }}
+    steps:
+      # Always the script on main, never one from the pull request.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+      - name: Find the pull request number
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+          # A number GitHub assigned.
+          COMMENTED_ON: ${{ github.event.issue.number }}
+          # The commit the review ran on. The pull request is looked up from
+          # it through the API, never read from a branch name or other text.
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = issue_comment ]; then pr=$COMMENTED_ON
+          else pr=$(bash .github/scripts/factory_fix_cap.sh find-pr); fi
+          if [ -z "$pr" ]; then echo "No open pull request for this review. Nothing to count."; exit 0; fi
+          [[ "$pr" =~ ^[0-9]+$ ]] || { echo "::error::Pull request must be a number."; exit 1; }
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+
+  count:
+    name: Count fix rounds
+    needs: find
+    if: needs.find.outputs.pr != ''
+    # One at a time per pull request. Both triggers can fire for the same
+    # review; the second run finds the comment already there and adds nothing.
+    concurrency:
+      group: factory-fix-cap-${{ needs.find.outputs.pr }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+      - name: Count the rounds and label at the limit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ needs.find.outputs.pr }}
+          MODE: verdict
+          # How many "changes needed" verdicts one pull request may get before
+          # a person has to step in.
+          LIMIT: ${{ vars.FACTORY_FIX_ROUNDS || '2' }}
+        run: bash .github/scripts/factory_fix_cap.sh run

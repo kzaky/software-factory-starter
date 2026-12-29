@@ -1,0 +1,28 @@
+{
+  "_about": "Part of the factory. See docs/FACTORY.md, 'Agents propose, a separate step writes'. The one list of what a factory agent may ask the apply step to do. The apply step reads this file from the default branch only, so a pull request that edits it changes nothing until the owner merges it.",
+  "this_repo": "kzaky/software-factory-starter",
+  "mentions_allowed": ["kzaky"],
+  "link_hosts_allowed": ["github.com", "app.example.com"],
+  "code_languages": ["text", "python", "py", "javascript", "js", "typescript", "ts", "tsx", "jsx", "json", "yaml", "yml",
+                     "bash", "sh", "shell", "console", "sql", "diff", "html", "css", "markdown", "md", "toml", "ini",
+                     "dockerfile", "hcl", "terraform"],
+  "steps": {
+    "plan": {
+      "max_chars": 40000,
+      "add_labels": ["risk:green", "risk:red", "needs-answer", "waiting-on-owner"],
+      "remove_labels": ["needs-spec", "needs-answer", "risk:green", "waiting-on-owner", "from-queue"],
+      "close": ["completed"],
+      "close_needs_label": "from-queue",
+      "never_swap": [["risk:red", "risk:green"]]
+    },
+    "build": {
+      "max_chars": 20000,
+      "add_labels": ["in-review", "building", "waiting-on-owner"],
+      "remove_labels": ["building", "ready", "needs-answer", "waiting-on-owner"],
+      "close": []
+    },
+    "review": {
+      "max_chars": 55000
+    }
+  }
+}

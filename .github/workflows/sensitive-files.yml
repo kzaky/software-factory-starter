@@ -1,0 +1,34 @@
+# Part of the factory. See docs/FACTORY.md and issue #114.
+# Fails a factory build's pull request that changes a sensitive file without
+# the owner having started that build himself.
+#
+# pull_request_target on purpose: the job runs this workflow and its script as
+# they are on main, never the pull request's copy, so a build cannot edit the
+# check that judges it. It never checks out or runs the pull request's code; it
+# only reads the list of changed files and the request's comments from GitHub.
+name: "Sensitive files approved"
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+jobs:
+  check:
+    name: Sensitive files approved
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      # Checks out main (the default for this event), not the pull request.
+      - uses: actions/checkout@v6
+      - name: Check who approved changes to sensitive files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+
+        run: bash .github/scripts/sensitive_files_check.sh

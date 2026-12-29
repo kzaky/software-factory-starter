@@ -1,0 +1,130 @@
+# Part of the factory. See docs/FACTORY.md, "Step 6: live".
+#
+# After every production deploy, checks the running site and writes the result
+# on each issue the deployed pull requests closed: "Live and verified", or what
+# failed. A docs-only merge never gets here, because deploy.yml does not run
+# for one (its paths-ignore list).
+#
+# Safety:
+#   - workflow_run always runs this file, and the scripts it checks out, from
+#     main. It never runs code from a pull request branch.
+#   - No AWS, no id-token, no production credential. The site is checked from
+#     the outside with GET and HEAD only, never logged in
+#     (.github/scripts/live_check.mjs, proved by live_check.test.mjs).
+#   - The step that touches the site gets no GitHub token. The steps that hold
+#     the token never touch the site.
+#   - Nothing from a pull request (title, description, branch name) is ever put
+#     into a shell command. Values reach the scripts through env and files, and
+#     are checked there.
+name: "Live check after deploy"
+
+on:
+  workflow_run:
+    workflows: ["Deploy to Production"]
+    types: [completed]
+
+# Nothing by default; the one job below asks for what it needs.
+permissions: {}
+
+# No concurrency group on purpose: GitHub drops a waiting run when a newer one
+# queues in the same group, and a dropped run would leave an issue with no
+# comment. Two checks at once are harmless (read-only), and a comment is never
+# posted twice for the same deploy.
+
+jobs:
+  live-check:
+    name: Live check
+    # Only deploys of main, started by a merge or by hand. A deploy that failed,
+    # timed out or never started is reported as "not live"; a cancelled or
+    # skipped one is covered by the next deploy that succeeds.
+    # Off until the repository variable FACTORY_LIVE_CHECK is "on": the starter
+    # has no live site to check.
+    if: >-
+      vars.FACTORY_LIVE_CHECK == 'on'
+      && github.event.workflow_run.head_branch == github.event.repository.default_branch
+      && github.event.workflow_run.head_repository.full_name == github.repository
+      && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+      && contains(fromJSON('["success","failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      actions: read         # find the previous successful deploy
+      issues: write         # comment on issues, add or clear live-check-failed
+      pull-requests: write  # comment on the pull request when it closes no issue
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+
+      # Which merged pull requests did this deploy put live, and which issues
+      # do they close? Read-only on GitHub.
+      - name: Find what was deployed
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          DEPLOY_RUN_ID: ${{ github.event.workflow_run.id }}
+          DEPLOY_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: node .github/scripts/live_check_report.mjs plan --out "$RUNNER_TEMP/targets.json"
+
+      # The only step that touches the site. No token here.
+      - name: Check the live site (GET and HEAD only, not logged in)
+        id: smoke
+        if: github.event.workflow_run.conclusion == 'success'
+        timeout-minutes: 8
+        env:
+          LIVE_CHECK_BASE_URL: https://app.example.com
+        run: |
+          set +e
+          node .github/scripts/live_check.mjs --targets "$RUNNER_TEMP/targets.json" --out "$RUNNER_TEMP/result.json"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      # Runs even if the check above crashed or timed out: then nothing was
+      # verified, and the comment says so. Fails this run on any failure.
+      - name: Write the result on the issues
+        id: report
+        if: always() && steps.plan.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          SMOKE_CODE: ${{ steps.smoke.outputs.code }}
+          # Optional. A team chat (or other) webhook for failures. When the
+          # secret is not set this is empty and no alert is sent.
+          FACTORY_ALERT_WEBHOOK: ${{ secrets.FACTORY_ALERT_WEBHOOK }}
+        run: node .github/scripts/live_check_report.mjs post --targets "$RUNNER_TEMP/targets.json" --result "$RUNNER_TEMP/result.json"
+
+      # The safety net. If working out what was deployed failed, or the step
+      # above crashed before it could report, nothing was verified and nobody
+      # was told. This step needs no checkout and no script: it writes the
+      # failure on the run and sends the alert. Only fixed text is used.
+      - name: Alert when the check itself broke
+        if: always() && steps.report.outputs.done != 'true'
+        env:
+          FACTORY_ALERT_WEBHOOK: ${{ secrets.FACTORY_ALERT_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            echo "## Live check failed: the check itself broke"
+            echo
+            echo "Treat this deploy as not verified: the result may not have reached the issues. Check https://app.example.com by hand, then read the failed step above."
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$FACTORY_ALERT_WEBHOOK" in
+            https://*)
+              jq -n --arg text "the app: the live check after a deploy BROKE. Treat the deploy as not verified. Run: $RUN_URL" '{text: $text}' \
+                | curl --silent --output /dev/null --max-time 15 -X POST \
+                    -H 'Content-Type: application/json; charset=UTF-8' --data-binary @- "$FACTORY_ALERT_WEBHOOK" \
+                || echo "::warning::could not send the alert"
+              ;;
+          esac
+          echo "::error::The live check broke before it could finish reporting. Treat the deploy as not verified."
+          exit 1

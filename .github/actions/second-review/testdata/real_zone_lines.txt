@@ -1,0 +1,50 @@
+# Every "Risk zone" line the Factory review posted on pull requests change 129-change 200,
+# copied verbatim (one line per distinct text). Format: <expected word><TAB><line>.
+# The 12 Green lines are the ones the review of change 197 counted.
+Green	**Risk zone**: Green. It changes two routes in `backend/app/api/v1/endpoints/projects.py`, three test files, `ProjectDetailModal.tsx` and `frontend/lib/api.ts`. No model, migration, integration, scheduler, role, dependency or CI file is touched, and nothing is sent or shared.
+Green	**Risk zone**: Green. Two files: `frontend/components/modals/ProjectDetailModal.tsx` (one error path) and one test file. No backend, database, integration, role, dependency or CI change.
+Green	**Risk zone**: Green. One file changes, `frontend/components/modals/ProjectDetailModal.tsx`. It touches no backend, model, integration, role, dependency or CI file.
+Green	**Risk zone**: Green. Two files change: `frontend/components/modals/ProjectDetailModal.tsx` and one backend test. No backend app code, model, integration, role, dependency or CI file is touched.
+Green	**Risk zone**: Green. Two files: `frontend/components/modals/ProjectDetailModal.tsx` (one error path) and one test file. No backend, database, integration, role, dependency or CI change.
+Green	**Risk zone**: Green. Two files change: `frontend/components/modals/ProjectDetailModal.tsx` and one backend test. No backend app code, model, integration, role, dependency or CI file is touched.
+Green	**Risk zone**: Green (only `docs/FACTORY.md` changes; merging it does not deploy, `deploy.yml:9-10`)
+Green	**Risk zone**: Green. The only file changed is `frontend/e2e/list-speed.check.js`, a check that runs on pull requests. Nothing people use changes.
+Green	**Risk zone**: Green (five files, all in `backend/tests/`; nothing in the app, its data, its connections or the CI setup changes)
+Green	**Risk zone**: Green. Only three files under `frontend/tests/` change: no app code, no dependencies. change 175 is labelled `risk:red` only for its item 5 (the role rule), which this pull request leaves alone.
+Green	**Risk zone**: Green. Only four files under `frontend/tests/` change: no app code, no dependencies. change 175 is labelled `risk:red` for its item 5 (the role rule), which this pull request leaves to change 195.
+Green	**Risk zone**: Green. The five changed files are outside the red-zone paths. `users.py` holds the role and access endpoints, so I checked it line by line: only the success message in `reactivate_user` changes. The Owner-only check, the clearing of both ticks, the access log and the commit are untouched.
+Red	**Risk zone**: Red (`.claude/hooks/guard.mjs` and `.claude/settings.json`, the guardrails themselves)
+Red	**Risk zone**: Red (`.github/` workflows and actions, `.claude/` guard and skills, `factory/`, `AGENTS.md`, `CLAUDE.md`)
+Red	**Risk zone**: Red (`.github/` workflows and scripts, `.claude/skills/`)
+Red	**Risk zone**: Red (`.github/`: the production deploy workflow and the required checks on `main`)
+Red	**Risk zone**: Red (`.github/workflows/deploy.yml`, the production deploy)
+Red	**Risk zone**: Red (`backend/app/core/config.py`, `backend/app/services/integrations/slotbook.py`, live webhook handling, and a script that changes production tasks with `--apply`)
+Red	**Risk zone**: Red (changes `.claude/hooks/`, `.claude/settings.json`, `.claude/skills/`, `.github/workflows/`, `.github/scripts/` and `CODEOWNERS`)
+Red	**Risk zone**: Red (changes `.claude/hooks/`, `.github/workflows/`, `.github/scripts/` and `CODEOWNERS`)
+Red	**Risk zone**: Red (changes `.github/` and `.claude/`: the build and review workflows, and the check on what a build pushed)
+Red	**Risk zone**: Red (changes `.github/` and `.claude/`: the build and review workflows, and the check that polices what a build pushed)
+Red	**Risk zone**: Red (changes `.github/` workflows, agent tokens and `.claude/` skills)
+Red	**Risk zone**: Red (changes `.github/workflows/pr-check.yml` and adds `.github/workflows/nightly-browser.yml`; the rest is docs, check files and unit tests)
+Red	**Risk zone**: Red (changes `.github/workflows/pr-check.yml`; the other two files are comment-only edits)
+Red	**Risk zone**: Red (changes `.github/workflows/pr-check.yml`; the rest is docs and check files)
+Red	**Risk zone**: Red (changes `.github/workflows/pr-check.yml`; the rest is docs, check files and unit tests)
+Red	**Risk zone**: Red (changes `backend/app/services/integrations/` and `backend/app/services/automation/`: which client, deal or shop an incoming email, booking or proposal lands on)
+Red	**Risk zone**: Red (changes `backend/app/services/integrations/paydesk.py`, which decides whether an invoice counts as paid)
+Red	**Risk zone**: Red (changes `backend/app/services/scheduler.py`, the background job runner)
+Red	**Risk zone**: Red (changes a workflow and its script under `.github/`)
+Red	**Risk zone**: Red (changes the merge gate and a workflow that holds the Claude credential, in `.github/`)
+Red	**Risk zone**: Red (changes the OldBook pull in `backend/app/services/migration/` and `backend/app/services/scheduler.py`)
+Red	**Risk zone**: Red (changes the PayDesk sync that decides whether an invoice counts as paid, adds migration n008, changes a model and `backend/app/core/config.py`)
+Red	**Risk zone**: Red (changes the PayDesk sync that decides whether an invoice counts as paid, adds migration n009, changes a model and `backend/app/core/config.py`)
+Red	**Risk zone**: Red (changes the review scripts under `.github/`)
+Red	**Risk zone**: Red (changes who must approve a merge; touches `.github/`, `.claude/` and `CLAUDE.md`)
+Red	**Risk zone**: Red (changes who must approve a merge; touches `.github/`, `.claude/`, `AGENTS.md`, `CLAUDE.md` and `docs/FACTORY.md`)
+Red	**Risk zone**: Red (changes who must approve a merge; touches `.github/`, `.claude/`, `CLAUDE.md` and `docs/FACTORY.md`)
+Red	**Risk zone**: Red (integrations, automation rules, scheduler; it makes signed proposals win deals and start projects by themselves)
+Red	**Risk zone**: Red (it changes the OldBook pull under `backend/app/services/migration/`)
+Red	**Risk zone**: Red (new migration in `backend/alembic/`, change in `backend/app/models/`)
+Red	**Risk zone**: Red (permissions; edits `backend/app/core/rbac.py`)
+Red	**Risk zone**: Red (sign-in in `backend/app/core/`, `backend/app/models/`, and migration n007)
+Red	**Risk zone**: Red. It changes `.github/workflows/pr-check.yml` and adds a dependency (`frontend/package.json`, `frontend/package-lock.json`).
+Red	**Risk zone**: Red. It changes `.github/workflows/pr-check.yml`, and adds a dependency (`frontend/package.json`, `frontend/package-lock.json`).
+Red	**Risk zone**: Red. No changed file is on the red-zone file list, but the change decides which deals count as won revenue and issue change 85 is labelled `risk:red`, so it was reviewed as red.
