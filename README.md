@@ -14,7 +14,7 @@ It is a home-lab project. I have not run it at the scale of a large engineering 
 | **You can run all of its tests without one** | About 1,190 checks, and none of them calls a model or the network. |
 | **The app is made up** | `backend/` and `frontend/` hold a tiny repair-job list for an imaginary bike shop. It is not hosted, and the deploy workflow deploys nothing. |
 | **The rules are a worked example** | The risk lists, role briefs and manuals were written for a larger app with integrations, client emails and a sync from an older system (called OldBook here). They are kept so you can see how specific such rules get. Replace them with yours. |
-| **It has not run end to end in this repository** | The workflows run in the private repository they came from. Here they have only been tested by the checks above, and the three timed workflows (scorecard, queue, weekly walk) stay off until the repository variable `FACTORY_SCHEDULES` is set to `on`. With no model credential set, the agent steps cannot run. |
+| **It has not run end to end in this repository** | The workflows run in the private repository they came from. Here they have only been tested by the checks above, and the three timed workflows (scorecard, queue, weekly walk) stay off until the repository variable `FACTORY_SCHEDULES` is set to `on`. The live check stays off until `FACTORY_LIVE_CHECK` is `on`, because there is no live site here. With no model credential set, the agent steps cannot run. |
 
 ## Run the tests
 
@@ -96,8 +96,9 @@ I compared this with four public factories on December 29, 2026, and had a model
 2. **Your app.** Replace `backend/` and `frontend/`. Keep a workflow named "PR Check" with jobs named "Tests" and "Frontend Type Check", or change those names where the review waits for them (`factory-review.yml`).
 3. **Your risk lists.** Rewrite the paths in `.github/CODEOWNERS` and `OWNERSHIP_RULES` in `.github/actions/second-review/second_review.py`. A test keeps the two equal. Expect to rewrite the tests in `test_second_review.py` that name the example app's paths.
 4. **Your deploy.** Replace the stand-in job in `.github/workflows/deploy.yml`. Keep its name and its `paths-ignore` list.
-5. **Secrets and settings**, in your repository, never in a file: a model credential (`CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`), the Claude GitHub app, the labels, and a branch rule on `main` that requires Tests, Frontend Type Check, Sensitive files approved and Factory review verdict. "How it runs on GitHub" in `docs/FACTORY.md` lists the variables.
-6. **The words.** The verdict phrase is `READY FOR OWNER`. The briefs and manuals speak of "the owner" and "the requester". Change them to suit.
+5. **Switches.** Set the repository variables `FACTORY_SCHEDULES` and `FACTORY_LIVE_CHECK` to `on` when you want the timed workflows and the live check to run.
+6. **Secrets and settings**, in your repository, never in a file: a model credential (`CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`), the Claude GitHub app, the labels, and a branch rule on `main` that requires Tests, Frontend Type Check, Sensitive files approved and Factory review verdict. "How it runs on GitHub" in `docs/FACTORY.md` lists the variables.
+7. **The words.** The verdict phrase is `READY FOR OWNER`. The briefs and manuals speak of "the owner" and "the requester". Change them to suit.
 
 ## Licence
 

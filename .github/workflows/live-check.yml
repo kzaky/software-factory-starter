@@ -37,8 +37,11 @@ jobs:
     # Only deploys of main, started by a merge or by hand. A deploy that failed,
     # timed out or never started is reported as "not live"; a cancelled or
     # skipped one is covered by the next deploy that succeeds.
+    # Off until the repository variable FACTORY_LIVE_CHECK is "on": the starter
+    # has no live site to check.
     if: >-
-      github.event.workflow_run.head_branch == github.event.repository.default_branch
+      vars.FACTORY_LIVE_CHECK == 'on'
+      && github.event.workflow_run.head_branch == github.event.repository.default_branch
       && github.event.workflow_run.head_repository.full_name == github.repository
       && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
       && contains(fromJSON('["success","failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion)
