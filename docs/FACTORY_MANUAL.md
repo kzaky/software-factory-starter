@@ -257,7 +257,7 @@ When it is on, red pull requests still get ONE comment. Read it like this:
 
 Its findings are marked as suspected: it cannot open other files or run tests. A disagreement is a reason to look, not proof of a fault.
 
-Under its part the comment lists what it did not see: files left out because they may hold secrets, and files where lines that looked like credentials were blanked. The blanking is a best effort, not a guarantee.
+Under its part the comment lists what it did not see: files left out because they may hold secrets, and files where lines that looked like credentials were blanked. The blanking is a best effort.
 
 ## When a pull request says `needs-human`
 
