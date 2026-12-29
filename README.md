@@ -68,6 +68,8 @@ Open a pull request against a fork that has the repository variable `FACTORY_AGE
 
 The stub calls every change red and reads no code. Use it to learn the wiring. Never set it on a repository whose merges matter.
 
+[Pull request #6](https://github.com/kzaky/software-factory-starter/pull/6) in this repository is a worked run. Its second commit carried the `stub:changes` label and got CHANGES NEEDED. Its third got READY FOR OWNER, and the check on that commit turned green.
+
 Then read three files, in this order: [`AGENTS.md`](AGENTS.md) (the rules every agent starts from), [`.github/factory/factory_output.py`](.github/factory/factory_output.py) (how an agent's request is checked before anything is written), and [`.github/actions/second-review/risk_zone.py`](.github/actions/second-review/risk_zone.py) (how a change is sorted by its files).
 
 ## The line
