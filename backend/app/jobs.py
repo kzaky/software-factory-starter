@@ -39,6 +39,14 @@ class JobList:
         job.stage = STAGES[at + 1]
         return job
 
+    def add_note(self, job_id: int, note: str) -> Job:
+        """Leave a note on a job, such as a part on order. Empty notes are refused."""
+        if not note.strip():
+            raise ValueError("a note needs some text")
+        job = self._jobs[job_id]
+        job.notes.append(note.strip())
+        return job
+
     def waiting(self) -> list:
         """Jobs the shop still holds, oldest first."""
         return [j for j in self._jobs.values() if j.stage != "collected"]

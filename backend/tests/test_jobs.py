@@ -33,3 +33,19 @@ def test_collected_jobs_leave_the_waiting_list():
     for _ in STAGES[1:]:
         jobs.advance(a.id)
     assert [j.id for j in jobs.waiting()] == [b.id]
+
+
+def test_a_note_is_kept_on_its_job_in_the_order_it_was_left():
+    jobs = JobList()
+    job = jobs.add("Robin", "red road bike")
+    jobs.add_note(job.id, " rear tyre on order ")
+    jobs.add_note(job.id, "tyre arrived")
+    assert job.notes == ["rear tyre on order", "tyre arrived"]
+
+
+def test_an_empty_note_is_refused():
+    jobs = JobList()
+    job = jobs.add("Robin", "red road bike")
+    with pytest.raises(ValueError):
+        jobs.add_note(job.id, "  ")
+    assert job.notes == []
