@@ -13,6 +13,10 @@ This is the factory I built for a real small-business app, lifted out with the n
 
 It is a home-lab project. I have not run it at the scale of a large engineering team, and I am not selling anything.
 
+<p align="center">
+  <img src="docs/img/form-and-clerk.svg" width="440" alt="The agent fills in a form and the clerk holds the stamp. The plan or review agent runs the model with a read-only token and writes two files: the comment it wants posted and a list of actions. A checker that runs no model holds the write token and compares both files with an allowlist. If everything is on the list it posts the comment and applies the labels. If anything is off the list it posts a fixed note and flags the request for the owner.">
+</p>
+
 **Contents:** [Read this first](#read-this-first) · [Quick start](#quick-start) · [The line](#the-line) · [What starts what](#what-starts-what) · [Using it](#using-it-the-requesters-view) · [What it is made of](#what-it-is-made-of) · [The agents](#the-agents) · [After the pull request](#after-the-pull-request) · [Labels](#labels) · [Settings](#settings) · [Repository map](#repository-map) · [Other templates](#where-another-template-is-the-better-start) · [Known gaps](#known-gaps) · [Make it yours](#make-it-yours) · [Questions](#questions-people-asked)
 
 ## Read this first
@@ -230,6 +234,10 @@ If anything is off the list, the checker posts a short fixed note, never the age
 **Which model.** Each step's model is a repository variable, and the reviewer is a different model from the builder. One file, [`.github/actions/factory-agent/action.yml`](.github/actions/factory-agent/action.yml), is the only place that names the vendor's action, so the review can move to another runtime without touching the workflows.
 
 ## After the pull request
+
+<p align="center">
+  <img src="docs/img/gates-after-review.svg" width="440" alt="After the review says ready, four gates stand before the live site. One: the verdict is a required check, green for one exact phrase on the reviewed commit. Two: a script sorts the change by its files; low risk can merge and everything else waits for the owner's approval on that commit. Three: after two failed reviews the factory stops and hands the pull request to the owner. Four: one deploy at a time, a failed one rolls back, and the result goes on the request. No model runs inside any of the four.">
+</p>
 
 Most of my time went here, and none of it runs a model. These parts are small. They work the same whichever agent opened the pull request, so they should fit a setup you already have.
 
