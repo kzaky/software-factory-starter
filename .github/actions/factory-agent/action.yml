@@ -10,13 +10,16 @@
 #   empty or "claude-code"   every role runs on Claude Code (the default)
 #   "review=<runtime>"       the review runs on <runtime>; every other role
 #                            stays on Claude Code
+#   "review=stub"            the review runs on the stub below: no model, no
+#                            credential, a fixed comment. For trying the
+#                            steps after the review without paying for one.
 #   anything else            the job fails and nothing runs
 #
 # Only the review may run on another runtime. The guard
 # (.claude/hooks/guard.mjs) is a Claude Code hook, and another runtime would
-# not run it, so plan, build and @claude stay on Claude Code. No other
-# runtime has an adapter yet: asking for one fails the review job, never
-# falls back to Claude by itself. docs/FACTORY.md says how to add one.
+# not run it, so plan, build and @claude stay on Claude Code. The stub is the
+# only other adapter: asking for a runtime with none fails the review job,
+# never falls back to Claude or to the stub by itself. docs/FACTORY.md says how to add one.
 name: "Factory agent"
 description: "Runs one factory role on the agent runtime the repository variable FACTORY_AGENT picks."
 inputs:
@@ -72,7 +75,7 @@ runs:
           *) echo "::error::The repository variable FACTORY_AGENT is '$value'. It must be empty, claude-code, or review=<runtime>: only the review may run on another runtime (docs/FACTORY.md, \"Which agent runs\"). Nothing was run."; exit 1 ;;
         esac
         case "$runtime" in
-          claude-code) ;;
+          claude-code|stub) ;;
           *) echo "::error::FACTORY_AGENT asks for the review to run on '$runtime', and .github/actions/factory-agent has no adapter for it. Nothing was run. Delete the variable to go back to claude-code; docs/FACTORY.md, \"Which agent runs\", says how to add an adapter."; exit 1 ;;
         esac
         echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
@@ -191,6 +194,57 @@ runs:
         additional_permissions: |
           actions: read
 
+    # ── The stub reviewer ────────────────────────────────────────────────────
+    # FACTORY_AGENT = review=stub. It runs no model and needs no credential.
+    # It exists so the steps after the review (the posting job, the labels,
+    # the required check, the fix-round cap) can be run and watched in a
+    # repository with no model credential. It is not a review:
+    #   - it reads no code and nothing the pull request wrote: only the pull
+    #     request's number (from the workflow's own prompt) and its labels;
+    #   - it calls every change Red, so nothing merges on its word alone;
+    #   - its comment says in its first lines that no model read the change;
+    #   - a pull request labelled stub:changes gets CHANGES NEEDED, so the
+    #     failing path and the cap can be tried too. Only people who can
+    #     label can choose that.
+    # Never set it on a repository whose merges matter.
+    - name: Review (stub, no model)
+      id: stub
+      if: steps.pick.outputs.runtime == 'stub' && inputs.role == 'review'
+      shell: env -u BASH_ENV -u ENV bash --noprofile --norc {0}
+      env:
+        PROMPT: ${{ inputs.prompt }}
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        [[ "$PROMPT" =~ ^/factory-review\ ([0-9]{1,9})(\ |$) ]] || { echo "::error::The stub reviewer found no pull request number in its prompt. Nothing was written."; exit 1; }
+        pr="${BASH_REMATCH[1]}"
+        verdict="READY FOR OWNER"
+        must="None from the stub."
+        if gh api "repos/$GH_REPO/issues/$pr/labels" --jq '.[].name' | grep -qx 'stub:changes'; then
+          verdict="CHANGES NEEDED"
+          must="1. This pull request carries the \`stub:changes\` label. Take the label off and push a commit to get a passing stub review."
+        fi
+        rm -rf factory-review-out && mkdir factory-review-out
+        {
+          echo "## Factory review"
+          echo "**Verdict**: $verdict"
+          echo "**Reviewed by**: stub (no model)"
+          echo "**Risk zone**: Red"
+          echo "**Zone reason**: The stub reads no code, so it treats every change as red."
+          echo "**Done means**: not checked. No model read this change."
+          echo ""
+          echo "### Must fix before merge"
+          echo "$must"
+          echo "### Should fix"
+          echo "Nothing listed. The stub does not read code."
+          echo "### Notes"
+          echo "This repository sets FACTORY_AGENT to review=stub. This comment is fixed text from .github/actions/factory-agent, written so the steps after the review can be tried without a model. It says nothing about whether the change is correct."
+          echo "### Not checked"
+          echo "Everything. A person has to read this change."
+        } > factory-review-out/first-review.md
+        echo "::notice title=Stub review::Wrote $verdict for pull request $pr. No model ran."
+
     # What the run used (#273): turns, seconds, tokens and cost, as numbers
     # only. It reads the action's run log and copies no text out of it. Shown
     # on the run's summary page and as one notice line, and handed back as the
@@ -281,7 +335,7 @@ runs:
         exit 0
 
     # ── Other runtimes ───────────────────────────────────────────────────────
-    # None yet. An adapter is for the review role only: add its step here with
+    # Only the stub above so far. An adapter is for the review role only: add its step here with
     # `if: steps.pick.outputs.runtime == '<name>' && inputs.role == 'review'`,
     # and add '<name>' to the last case in "Pick the runtime" above. It gets
     # the job's read-only token and no write tools, reads `inputs.prompt`, and

@@ -316,6 +316,45 @@ def test_another_runtime_is_for_the_review_only_and_never_a_silent_fallback(tmp_
             assert "::error::" in done.stdout, (role, value)
 
 
+def test_the_stub_is_for_the_review_only_and_holds_no_model_or_secret(tmp_path):
+    # review=stub: the review runs on the stub, every other role stays on Claude Code.
+    done, runtime = pick("review", "review=stub", tmp_path)
+    assert done.returncode == 0 and runtime == "stub", done.stdout + done.stderr
+    for role in ("plan", "build", "mention", "ready"):
+        done, runtime = pick(role, "review=stub", tmp_path)
+        assert done.returncode == 0 and runtime == "claude-code", role
+    # Never for every role, and never by another spelling.
+    for value in ("stub", "plan=stub", "build=stub", "review=Stub", "review=stub "):
+        done, runtime = pick("review", value, tmp_path)
+        assert done.returncode != 0 and runtime in (None, ""), value
+    action = yaml.safe_load(open(os.path.join(ROOT, ".github", "actions", "factory-agent", "action.yml")))
+    stubs = [s for s in action["runs"]["steps"] if "'stub'" in s.get("if", "")]
+    assert len(stubs) == 1
+    stub = stubs[0]
+    assert stub["if"] == "steps.pick.outputs.runtime == 'stub' && inputs.role == 'review'"
+    # A shell step: no vendor action, no credential input, only the job's own token.
+    assert "uses" not in stub and "with" not in stub
+    assert set(stub["env"]) == {"PROMPT", "GH_TOKEN", "GH_REPO"}
+    assert stub["env"]["GH_TOKEN"] == "${{ github.token }}"
+    text = stub["run"]
+    assert "anthropic" not in text.lower() and "secrets." not in text
+    # It says what it is, calls every change red, and writes only the hand-off file.
+    assert "stub (no model)" in text and "No model read this change." in text
+    assert 'echo "**Risk zone**: Red"' in text and "Green" not in text
+    assert "> factory-review-out/first-review.md" in text
+    for banned in ("git push", "gh pr comment", "gh pr merge", "gh pr review", "--method"):
+        assert banned not in text, banned
+
+
+def test_the_stub_review_names_no_model_and_needs_no_credential():
+    review = open(os.path.join(ROOT, ".github", "workflows", "factory-review.yml")).read()
+    assert "vars.FACTORY_AGENT == 'review=stub' && 'stub-no-model' || vars.FACTORY_REVIEW_MODEL" in review
+    assert review.count('[ "$A" = "review=stub" ]') == 2
+    # No other workflow starts an agent without a credential.
+    for name in ("factory-plan.yml", "factory-build.yml", "factory-queue.yml", "factory-walk.yml", "claude.yml"):
+        assert "review=stub" not in open(os.path.join(ROOT, ".github", "workflows", name)).read(), name
+
+
 def test_an_unknown_role_fails(tmp_path):
     for role in ("", "builder", "plan review"):
         done, runtime = pick(role, "", tmp_path)

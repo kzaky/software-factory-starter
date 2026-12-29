@@ -186,6 +186,7 @@ jobs:
         env:
           K: ${{ secrets.ANTHROPIC_API_KEY }}
           T: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          A: ${{ vars.FACTORY_AGENT }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ needs.find.outputs.pr }}
@@ -193,7 +194,7 @@ jobs:
           ACTION: ${{ needs.find.outputs.action }}
         run: |
           set -euo pipefail
-          [ -n "$K$T" ] || exit 0
+          [ -n "$K$T" ] || [ "$A" = "review=stub" ] || exit 0
           [[ "$PR" =~ ^[0-9]+$ ]] && [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No pull request or commit."; exit 1; }
           gh api --method DELETE "repos/$GH_REPO/issues/$PR/labels/review:passed" --silent 2>/dev/null || true
           [ "$ACTION" = ci-failed ] || exit 0
@@ -271,8 +272,10 @@ jobs:
         env:
           K: ${{ secrets.ANTHROPIC_API_KEY }}
           T: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The stub reviewer runs no model, so it needs no credential.
+          A: ${{ vars.FACTORY_AGENT }}
         run: |
-          if [ -n "$K$T" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$K$T" ] || [ "$A" = "review=stub" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
           else echo "::notice::Factory is not switched on: add ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN as a repository secret (see docs/FACTORY.md)."; fi
       # By name, not base.sha: GitHub keeps an older main as the base of a
       # pull request opened before a fix, and that older copy would run here.
@@ -293,7 +296,8 @@ jobs:
         id: models
         if: steps.cred.outputs.ok == 'true'
         env:
-          REVIEW: ${{ vars.FACTORY_REVIEW_MODEL }}
+          # Under the stub the comment must not name a model that never ran.
+          REVIEW: ${{ vars.FACTORY_AGENT == 'review=stub' && 'stub-no-model' || vars.FACTORY_REVIEW_MODEL }}
           BUILD: ${{ vars.FACTORY_MODEL || 'claude-opus-5-5' }}
           SECOND_ON: ${{ vars.FACTORY_SECOND_REVIEWER }}
           SECOND_RESULT: ${{ needs.second-reviewer.result }}

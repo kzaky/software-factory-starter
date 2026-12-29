@@ -393,12 +393,13 @@ Issue #125. The factory is not tied to one agent vendor. No workflow calls a ven
 |---|---|---|
 | Not set, or `claude-code` | Claude Code | Claude Code |
 | `review=<runtime>` | Claude Code | `<runtime>`, through its adapter |
+| `review=stub` | Claude Code | The stub: no model, a fixed comment |
 | Anything else | The job fails | The job fails |
 
 - **Not set is the default, and it is exactly what ran before:** the same action (`anthropics/claude-code-action@v1`), the same settings, the same permissions, and the same models (`FACTORY_MODEL`, `FACTORY_PLAN_MODEL`, `FACTORY_REVIEW_MODEL`, below).
 - **Only the review may run elsewhere.** The guard (`.claude/hooks/guard.mjs`) is a Claude Code hook; another runtime would not run it, and it is part of what keeps a build in bounds. Plan and `@claude` stay with it too. The review is read-only (see "Agents propose, a separate step writes"), so another runtime there cannot change anything by itself.
 - **It never falls back by itself.** A value it does not know, a runtime for plan or build, or a review runtime with no adapter fails the job with an error that names the value. Nothing runs, and the review's verdict says it did not run. Delete the variable to go back.
-- **No other runtime has an adapter yet.**
+- **The stub is the only other adapter.** `review=stub` runs no model and needs no credential. It reads the pull request's number and labels and nothing else, calls every change red, and writes a fixed comment that says no model read the change. A pull request labelled `stub:changes` gets CHANGES NEEDED. It is there so the steps after the review can be tried in a repository with no credential. It is not a review: never set it where merges matter.
 - **The workflows fetch the action and the reviewer's briefs from the default branch.** The action holds the Claude credential. Plan and build start only from issues or by hand, so their checkout is the default branch. The review and `@claude` can start on a pull request, where the checkout is the pull request's code, so they fetch the default branch's copy of the action by name into `.factory-agent/` and run that.
   - The review also replaces the checkout's `factory/roles/`, `docs/` and `.github/CODEOWNERS` with the default branch's copies before the reviewer starts; proposed changes still show in the diff. If any of those, or the action, is missing on the default branch, the review fails instead of falling back to the pull request's copy, and the verdict stays red.
   - `@claude` also fetches the default branch's `factory/roles/` into `.factory-agent/factory/roles/`, and `AGENTS.md` tells it to read its brief there. That is an instruction, not a lock: a branch that commits files under `.factory-agent/` could supply that "default branch copy" to its own `@claude` run. `.factory-agent/` and `.factory-base/` are git-ignored, and a test fails on any branch that tracks files there. `@claude` is never the review.
