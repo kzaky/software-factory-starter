@@ -1,0 +1,55 @@
+name: Deploy to Production
+
+# A stand-in. The made-up app is not hosted anywhere, so this workflow deploys
+# nothing: it runs the app's tests and stops. It is here because the factory's
+# last steps hang off it: the live check starts when "Deploy to Production"
+# finishes, and reads this file's paths-ignore list to tell which merges never
+# deploy. Replace the "deploy" job with your own, and keep the name, the
+# trigger and the paths-ignore list.
+
+on:
+  push:
+    branches: [main]
+    # A merge that changes only these files changes nothing that runs in
+    # production, so it does not redeploy. Any other file in the same merge
+    # still triggers a deploy.
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+      - ".claude/**"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
+      - ".github/CODEOWNERS"
+      - ".github/workflows/factory-*.yml"
+      - ".github/workflows/claude.yml"
+      # The factory's role briefs and agent action: nothing the app runs.
+      - "factory/**"
+      - ".github/actions/factory-agent/**"
+  workflow_dispatch:
+
+# Only one production deploy at a time, and never cancel one in progress.
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy (stand-in)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: pip install -r backend/requirements.txt
+      - name: Run the app's tests
+        working-directory: backend
+        run: python -m pytest tests -q -p no:cacheprovider
+      - name: Deploy
+        run: echo "Nothing is deployed. Put your own deploy here."

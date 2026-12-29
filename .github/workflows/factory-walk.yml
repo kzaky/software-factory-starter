@@ -1,0 +1,97 @@
+# Part of the factory. See docs/FACTORY.md, "The weekly workflow walk".
+# Design and product look at a change while it is being made. Nobody went back to
+# look at what was already live: nine follow-up tasks sat with no owner until a
+# test booking showed them (#113). Once a week this opens one ticket naming one
+# live workflow and starts the plan step on it.
+# Plain shell only: this job runs no model, checks out no code and holds no AWS
+# or production secret.
+name: "Factory: weekly workflow walk"
+
+on:
+  schedule:
+    # Tuesdays.
+    - cron: "37 14 * * 2"
+  workflow_dispatch:
+
+concurrency:
+  group: factory-walk
+  cancel-in-progress: false
+
+jobs:
+  walk:
+    # Timed runs are off until the repository variable FACTORY_SCHEDULES is "on".
+    # A run started by hand always goes ahead.
+    if: github.event_name != 'schedule' || vars.FACTORY_SCHEDULES == 'on'
+    name: Open this week's walk
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # Pausing the queue (FACTORY_QUEUE_LIMIT = 0) pauses the walk too.
+      LIMIT: ${{ vars.FACTORY_QUEUE_LIMIT || '3' }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+    steps:
+      - name: Check that the factory has a Claude credential
+        id: cred
+        env:
+          K: ${{ secrets.ANTHROPIC_API_KEY }}
+          T: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -n "$K$T" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Factory is not switched on, so no walk is opened."; fi
+      - name: Open one ticket and start its plan
+        if: steps.cred.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          if [ "$LIMIT" = 0 ]; then echo "The queue is paused. No walk this week."; exit 0; fi
+          # Every walk so far, newest first, one "<number> <state> <workflow>" a
+          # line. Only tickets this job opened count: anyone can type the title.
+          gh api --paginate "repos/$GH_REPO/issues?state=all&sort=created&direction=desc&per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and .pull_request == null)
+                  | select(.title | startswith("Workflow walk: "))
+                  | "\(.number) \(.state) \(.title | ltrimstr("Workflow walk: "))"' > past.txt
+          # One at a time: the last walk is finished before the next one opens.
+          open=$(awk '$2 == "open" { print $1; exit }' past.txt)
+          if [ -n "$open" ]; then echo "#$open is still open. No new walk this week."; exit 0; fi
+          walks=(
+            "a client books a call, and someone follows up"
+            "a new lead comes in, and a proposal goes out"
+            "a proposal is signed, and the project and its invoices are set up"
+            "a project moves to its next phase, and its tasks get done"
+            "an invoice goes overdue, and someone chases it"
+            "a project closes out, and the client hears from the studio"
+          )
+          # The one after the last walk, so a week that opens nothing skips no
+          # workflow and a second run in a week repeats none. The first one if
+          # there is no last walk, or its ticket no longer names one of these.
+          read -r _ _ last < past.txt || last=
+          next=0
+          for i in "${!walks[@]}"; do
+            if [ "${walks[$i]}" = "$last" ]; then next=$(( (i + 1) % ${#walks[@]} )); fi
+          done
+          name=${walks[$next]}
+          cat > body.md <<BODY
+          **The live workflow to walk**: $name.
+
+          Nothing is reported broken. This is the weekly look at something that is already live, traced through the code from the first step to the last.
+
+          **At each step**
+          - Who owns the task, reminder, draft or alert it leaves behind?
+          - When is it due, and where does that person see it?
+          - What happens to it when the booking, deal, project or invoice behind it is cancelled or changed?
+
+          **Done means**
+          - [ ] The one gap that costs the studio most is planned as one small change, or the ticket is closed with what was checked.
+          BODY
+          url=$(gh issue create --title "Workflow walk: $name" --body-file body.md --label from-queue --label needs-spec)
+          n=${url##*/}
+          [[ "$n" =~ ^[0-9]+$ ]] || { echo "::error::Could not read the new issue's number."; exit 1; }
+          echo "Opened #$n: $name"
+          # A label set by a workflow cannot start another workflow, so the plan
+          # step is started directly, as the queue does.
+          gh workflow run factory-plan.yml --ref "$DEFAULT_BRANCH" -f issue="$n"

@@ -1,0 +1,109 @@
+name: Claude Code
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [opened, assigned]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  # The fix-round cap (docs/FACTORY.md). Plain shell, no model. On a pull
+  # request past its limit of "changes needed" reviews, an @claude from a bot
+  # account or other automation is refused with a comment. A comment a person
+  # writes by hand still runs, and still runs if this check cannot reach GitHub.
+  fix-cap:
+    name: Fix-round cap
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    outputs:
+      allow: ${{ steps.cap.outputs.allow }}
+    steps:
+      # Always the script on main, never one from the pull request.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+      - name: Check the cap
+        id: cap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # Empty when this is an issue, not a pull request: nothing to cap.
+          PR: ${{ github.event.pull_request.number || (github.event.issue.pull_request && github.event.issue.number) || '' }}
+          MODE: request
+          LIMIT: ${{ vars.FACTORY_FIX_ROUNDS || '2' }}
+          ACTOR_LOGIN: ${{ github.event.comment.user.login || github.event.review.user.login || github.event.sender.login }}
+          ACTOR_TYPE: ${{ github.event.comment.user.type || github.event.review.user.type || github.event.sender.type }}
+          # Text a commenter wrote. Passed as data only, never put into a command.
+          COMMENT_BODY: ${{ github.event.comment.body || github.event.review.body || '' }}
+        run: |
+          if [ -z "$PR" ]; then echo "allow=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          bash .github/scripts/factory_fix_cap.sh run
+
+  claude:
+    needs: fix-cap
+    # Runs when the cap says yes. If the cap job itself broke, a person's
+    # request still runs (a broken check must not stop a person); a bot's
+    # does not.
+    if: >-
+      !cancelled() && (needs.fix-cap.outputs.allow == 'true'
+      || (needs.fix-cap.result == 'failure'
+        && (github.event.comment.user.type || github.event.review.user.type || github.event.sender.type) == 'User'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+      actions: read # Required for Claude to read CI results on PRs
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # On a review comment or a submitted review, the checkout above is the
+      # pull request's code. The agent action holds the Claude credential, so
+      # it always comes from the default branch by name, never from the pull
+      # request: anything called .factory-agent that came with the checkout
+      # is deleted first. The role briefs come with it (#201): AGENTS.md tells
+      # the agent to read .factory-agent/factory/roles/, not the pull
+      # request's own factory/roles/.
+      - name: Clear any copy of the agent action that came with the checkout
+        run: rm -rf .factory-agent
+      - name: Fetch the factory's agent action and role briefs from the default branch
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: .factory-agent
+          sparse-checkout: |
+            .github/actions/factory-agent
+            factory/roles
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      # The agent runtime and its settings for this role are set in
+      # .github/actions/factory-agent (docs/FACTORY.md, "Which agent runs").
+      # @claude only ever runs on Claude Code, with the Claude app's token
+      # and permission to read CI results. It does what the comment asks.
+      - name: Run Claude Code
+        id: claude
+        uses: ./.factory-agent/.github/actions/factory-agent
+        with:
+          role: mention
+          runtime: ${{ vars.FACTORY_AGENT }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+

@@ -1,0 +1,8 @@
+{
+  "name": "starter-app-frontend",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Screens for the made-up app. Plain TypeScript, no framework, so the type check is the whole build.",
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "devDependencies": { "typescript": "5.6.3" }
+}

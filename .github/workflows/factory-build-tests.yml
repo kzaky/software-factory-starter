@@ -1,0 +1,198 @@
+# Part of the factory. See docs/FACTORY.md, "The build's new tests".
+# Called by factory-build.yml after the build agent's job has ended (issue #181).
+#
+# Runs ONLY the test files the build added or changed, on a fresh machine.
+# The build wrote that test code, so it is treated as untrusted: this job
+# holds no Claude credential, no id-token and no secret of any kind, and its
+# token can only read the repository. The command is fixed here; the file
+# names come from `git diff --name-only` against the default branch and are
+# checked by .github/factory/build_tests.py (the default branch's copy),
+# never from anything the agent wrote down.
+#
+# Its answer (result, log) is only as trustworthy as the build's tests: a
+# hostile build could fake a pass. That only sends it on to review, as before.
+name: "Factory: run the build's new tests"
+
+on:
+  workflow_call:
+    inputs:
+      issue:
+        type: string
+        required: true
+      # Every branch and tag before the build (start job), to find its branch.
+      before:
+        type: string
+        required: true
+      # 1 for the first run; the last attempt fails the job when tests fail.
+      attempt:
+        type: string
+        required: true
+    outputs:
+      result:
+        description: "pass, fail or none (no test file added or changed). Empty if the job did not finish."
+        value: ${{ jobs.tests.outputs.result }}
+      log:
+        description: "The end of the test output (written by the build's own tests: untrusted text)."
+        value: ${{ jobs.tests.outputs.log }}
+      files:
+        description: "The test files this run picked, one per line as backend:<path> or frontend:<path>."
+        value: ${{ jobs.tests.outputs.files }}
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Run the build's new tests (no secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    # Same throwaway database and settings as PR Check's test job.
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci_test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci_test
+      TEST_POSTGRES_URL: postgresql://ci:ci@localhost:5432/ci_test
+      SECRET_KEY: ci-test-secret-key-minimum-32-chars-long
+      ENVIRONMENT: test
+    outputs:
+      result: ${{ steps.report.outputs.result }}
+      log: ${{ steps.report.outputs.log }}
+      files: ${{ steps.files.outputs.files }}
+    steps:
+      # Trusted part first, before any of the build's code is on the machine.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: .factory-base
+          sparse-checkout: .github/factory
+          persist-credentials: false
+      - name: Find the build's branch
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ISSUE: ${{ inputs.issue }}
+          BEFORE: ${{ inputs.before }}
+        run: python3 .factory-base/.github/factory/build_tests.py branch
+      # The exact commit found above, with the default branch to compare with.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ steps.branch.outputs.sha }}
+          path: work
+          fetch-depth: 0
+          persist-credentials: false
+      - name: List the test files the build added or changed
+        id: select
+        working-directory: work
+        env:
+          BASE: ${{ github.event.repository.default_branch }}
+        run: python3 ../.factory-base/.github/factory/build_tests.py select "$BASE" "$RUNNER_TEMP"
+      # Still before any of the build's code runs: hand this run's list on.
+      # The caller (factory-build.yml, job "kept") compares the two runs'
+      # lists on a fresh machine, so nothing the build's tests do here can
+      # change that answer. This step's output is fixed when it ends.
+      - name: Hand on the list of picked test files
+        id: files
+        run: |
+          set -euo pipefail
+          mark="EOF_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+          { echo "files<<$mark"
+            for side in backend frontend; do sed "s/^/$side:/" "$RUNNER_TEMP/$side-tests.txt"; done
+            echo "$mark"; } >> "$GITHUB_OUTPUT"
+      # No pip or npm cache: the build's code runs below, and a cache it could
+      # write would later be restored by runs on main.
+      - uses: actions/setup-python@v6
+        if: steps.select.outputs.backend != '0'
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v6
+        if: steps.select.outputs.frontend != '0'
+        with:
+          node-version: "20"
+      # From here on, the build's code runs. Nothing after this is trusted.
+      - name: Run the new tests
+        id: run
+        working-directory: work
+        env:
+          BACKEND: ${{ steps.select.outputs.backend }}
+          FRONTEND: ${{ steps.select.outputs.frontend }}
+          CI_REQUIRE_NO_SKIPS: "1"
+        run: |
+          out="$RUNNER_TEMP/test-output.txt"
+          # One status per side: a backend failure must not hide the frontend's
+          # result, or the one retry is spent on half the problem.
+          back=0; front=0
+          # timeout exits 124 (or 137 after -k): say so, or the log just ends.
+          timed() { local code=$1 what=$2 limit=$3
+            if [ "$code" = 124 ] || [ "$code" = 137 ]; then
+              echo "== $what stopped: it ran past its $limit-second limit (output above is cut off)."
+            fi; }
+          {
+            if [ "$BACKEND" != "0" ]; then
+              mapfile -t files < "$RUNNER_TEMP/backend-tests.txt"
+              echo "== Backend: pytest ${files[*]}"
+              if (cd backend && pip install -q -r requirements.txt && python scripts/bootstrap_db.py); then
+                code=0
+                (cd backend && timeout -k 10 120 python -m pytest -q --tb=short -rs -p no:cacheprovider -- "${files[@]}") || code=$?
+                [ "$code" = 0 ] || back=1
+                timed "$code" "pytest" 120
+              else
+                back=1; echo "== Backend: setup failed (pip install or loading the test database), so the backend test files were not run."
+              fi
+            fi
+            if [ "$FRONTEND" != "0" ]; then
+              mapfile -t files < "$RUNNER_TEMP/frontend-tests.txt"
+              echo "== Frontend: vitest run ${files[*]}"
+              if ! (cd frontend && npm ci --no-audit --no-fund --loglevel=error); then
+                front=1; echo "== Frontend: npm ci failed, so the frontend test files were not run."
+              elif [ -x frontend/node_modules/.bin/vitest ]; then
+                code=0
+                (cd frontend && timeout -k 10 60 node_modules/.bin/vitest run "${files[@]}") || code=$?
+                [ "$code" = 0 ] || front=1
+                timed "$code" "vitest" 60
+              else
+                # A test that was not run never counts as passed.
+                front=1; echo "== Frontend: vitest is not installed in frontend/, so the frontend test files were not run. That counts as a failure."
+              fi
+            fi
+            if [ "$BACKEND" = "0" ] && [ "$FRONTEND" = "0" ]; then echo "The build added or changed no test file."; fi
+            [ "$BACKEND" = "0" ] || echo "== Backend result: $([ "$back" = 0 ] && echo passed || echo FAILED)"
+            [ "$FRONTEND" = "0" ] || echo "== Frontend result: $([ "$front" = 0 ] && echo passed || echo FAILED)"
+          } > "$out" 2>&1 || back=1
+          cat "$out"
+          status=0; [ "$back$front" = 00 ] || status=1
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - name: Report the result
+        id: report
+        if: ${{ !cancelled() && steps.select.outcome == 'success' && steps.files.outcome == 'success' }}
+        env:
+          STATUS: ${{ steps.run.outputs.status }}
+          NONE: ${{ steps.select.outputs.backend == '0' && steps.select.outputs.frontend == '0' }}
+          LAST: ${{ inputs.attempt == '2' }}
+        run: |
+          if [ "$NONE" = "true" ]; then result=none
+          elif [ "$STATUS" = "0" ]; then result=pass
+          else result=fail; fi
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          mark="EOF_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+          { echo "log<<$mark"; tail -c 12000 "$RUNNER_TEMP/test-output.txt" 2>/dev/null; echo; echo "$mark"; } >> "$GITHUB_OUTPUT"
+          case "$result" in
+            pass) echo "The build's new tests passed." ;;
+            none) echo "::notice::The build added or changed no test file, so there was nothing to run." ;;
+            fail) if [ "$LAST" = "true" ]; then echo "::error::The build's new tests failed again."; exit 1
+                  else echo "::warning::The build's new tests failed. The build gets one retry."; fi ;;
+          esac

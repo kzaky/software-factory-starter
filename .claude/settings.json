@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git fetch*)",
+      "Bash(git pull*)",
+      "Bash(git switch *)",
+      "Bash(git checkout -b *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push -u origin *)",
+      "Bash(docker compose up*)",
+      "Bash(docker compose ps*)",
+      "Bash(docker compose logs*)",
+      "Bash(docker compose restart*)",
+      "Bash(docker compose exec backend pytest*)",
+      "Bash(docker compose exec backend alembic upgrade head)",
+      "Bash(npx tsc --noEmit*)",
+      "Bash(npm run lint*)",
+      "Bash(gh pr create*)",
+      "Bash(gh pr view*)",
+      "Bash(gh pr checks*)",
+      "Bash(gh pr list*)",
+      "Bash(gh run list*)",
+      "Bash(gh run view*)",
+      "Bash(gh run watch*)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./backend/.env)",
+      "Read(./frontend/.env.local)",
+      "Read(./.env.prod)",
+      "Read(./backend/.env.prod)",
+      "Read(./frontend/.env.prod)",
+      "Read(./**/.env)",
+      "Read(./**/.env.[a-df-z0-9_.-]*)",
+      "Read(./**/.env.e)",
+      "Read(./**/.env.e[a-wyz0-9_.-]*)",
+      "Read(./**/.env.ex)",
+      "Read(./**/.env.ex[b-z0-9_.-]*)",
+      "Read(./**/.env.exa)",
+      "Read(./**/.env.exa[a-ln-z0-9_.-]*)",
+      "Read(./**/.env.exam)",
+      "Read(./**/.env.exam[a-oq-z0-9_.-]*)",
+      "Read(./**/.env.examp)",
+      "Read(./**/.env.examp[a-km-z0-9_.-]*)",
+      "Read(./**/.env.exampl)",
+      "Read(./**/.env.exampl[a-df-z0-9_.-]*)",
+      "Read(./**/.env.example[a-z0-9_]*)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(gh pr merge*)",
+      "Bash(make deploy*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard.mjs; s=$?; if [ $s -eq 0 ] || [ $s -eq 2 ]; then exit $s; fi; if [ \"$FACTORY_ADMIN\" = 1 ]; then echo \"WARNING: the factory guard could not run (exit $s). Allowed because FACTORY_ADMIN=1. Fix .claude/hooks/guard.mjs.\" >&2; exit 0; fi; echo \"BLOCKED by factory guardrails: the guard could not run (exit $s), so this action was refused to be safe. Stop and tell the owner; do not try another way.\" >&2; exit 2"
+          }
+        ]
+      }
+    ]
+  }
+}

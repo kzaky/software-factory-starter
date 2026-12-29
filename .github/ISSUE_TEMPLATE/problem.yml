@@ -1,0 +1,52 @@
+name: Report a problem
+description: Something is broken, wrong or confusing in the app.
+title: "Problem: "
+labels: ["bug", "needs-spec"]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+      placeholder: "I moved a deal to Proposal Sent and got a red error, but the deal moved anyway."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Which page, and which record?
+      description: Paste the web address from your browser if you can.
+      placeholder: "Pipeline page, a kitchen deal in Proposal Sent"
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: When did it happen?
+      placeholder: "Today around 2pm"
+    validations:
+      required: false
+  - type: dropdown
+    id: impact
+    attributes:
+      label: How bad is it?
+      options:
+        - Annoying, I can work around it
+        - It slows me down every day
+        - I cannot do my work
+        - A client saw it or was affected
+        - Numbers or records look wrong
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshot
+      description: Drag an image straight into this box. Never paste passwords. Leave out or cover client names, addresses and amounts where you can.
+    validations:
+      required: false

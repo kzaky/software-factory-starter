@@ -1,0 +1,65 @@
+name: Request a change
+description: Ask for something new, or for something to work differently. Plain words are fine.
+title: "Request: "
+labels: ["request", "needs-spec"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe what you want the way you would tell a colleague. No technical detail needed.
+        Claude will reply on this page with a short plan and any questions before anything is built.
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you want?
+      description: One request per form. Small requests ship faster.
+      placeholder: "On the Pipeline page, show the client's phone number on each card."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter?
+      description: What goes wrong today, or what would this let you do?
+      placeholder: "I call clients from the pipeline and have to open every card to find the number."
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: How will you know it is done?
+      description: What you would click and what you would expect to see.
+      placeholder: "I open Pipeline, and each card shows the phone number under the name. Tapping it on my phone starts a call."
+    validations:
+      required: true
+  - type: dropdown
+    id: who
+    attributes:
+      label: Who uses this?
+      multiple: true
+      options:
+        - Owner
+        - Designers
+        - Coordinator
+        - Clients
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: urgency
+    attributes:
+      label: How soon?
+      options:
+        - Whenever it fits
+        - This month
+        - This week
+        - It is blocking work today
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, examples or anything else
+      description: Drag images straight into this box. Never paste passwords or client banking details.
+    validations:
+      required: false
