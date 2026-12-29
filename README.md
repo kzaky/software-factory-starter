@@ -5,11 +5,11 @@
 ![Checks: 1,190](https://img.shields.io/badge/checks-1%2C190%20with%20no%20model%20key-brightgreen)
 ![Runs on GitHub Actions](https://img.shields.io/badge/runs%20on-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![Agent: Claude Code Action](https://img.shields.io/badge/agent-Claude%20Code%20Action-D97757)
-![Status: starter](https://img.shields.io/badge/status-starter%2C%20not%20a%20product-lightgrey)
+![Status: starter](https://img.shields.io/badge/status-starter-lightgrey)
 
 A software factory that runs on GitHub. A person files a request in plain words. An agent plans it, another builds it, tests run, and a third agent on a different model reviews it. Then a set of rules with no model in them decides whether it goes live.
 
-This is the factory I built for a real small-business app, lifted out with the names changed. I wrote about it in [Ten AI Engineers Passed Every Check. A Fake Meeting Found What They Missed.](https://khaledzaky.com/blog/ten-ai-engineers-passed-every-check-a-fake-meeting-found-what-they-missed/) People asked how it works underneath. This repository is the answer you can read and run.
+This is the factory I built for a real small-business app, lifted out with the names changed. I wrote about it in [Ten AI Engineers Passed Every Check. A Fake Meeting Found What They Missed.](https://khaledzaky.com/blog/ten-ai-engineers-passed-every-check-a-fake-meeting-found-what-they-missed/) People asked how it works underneath, and this repository is the long answer.
 
 It is a home-lab project. I have not run it at the scale of a large engineering team, and I am not selling anything.
 
@@ -28,7 +28,7 @@ It is a home-lab project. I have not run it at the scale of a large engineering 
 
 ## Quick start
 
-No key, no account setup, about two minutes:
+You need no key and no account setup:
 
 ```bash
 git clone https://github.com/kzaky/software-factory-starter && cd software-factory-starter
@@ -125,13 +125,13 @@ sequenceDiagram
 - Nothing is built before "go".
 - Questions are only about the product, each with a suggested answer. Engineering decisions go to the owner.
 - For anything risky, the requester's "go" is not enough, and the owner gives the go-ahead.
-- "Verified" means the site is up after the change. It does not mean someone tried the feature. That last look belongs to the person who asked.
+- "Verified" means the site is up after the change. Nobody has tried the feature at that point, so the person who asked checks it.
 
 The one-page version for a requester is in [`docs/FACTORY_MANUAL.md`](docs/FACTORY_MANUAL.md).
 
 ## What it is made of
 
-Five layers. Two were written for this factory. Three are off the shelf.
+There are five layers. I wrote two of them for this factory, and the other three are off the shelf.
 
 | Layer | What it is | Written here? |
 |---|---|---|
@@ -141,11 +141,11 @@ Five layers. Two were written for this factory. Three are off the shelf.
 | Rules with no model | Python, shell and Node scripts with their tests: who may merge, when to stop, is it live | **Yes** |
 | GitHub | Issues, pull requests, labels, and Actions to run every job | No |
 
-There is no orchestration framework, no vector database and no agent platform. In numbers: 10 factory workflows, 105 files and about 19,500 lines in all, most of it tests.
+It uses no orchestration framework, vector database or agent platform. In numbers: 10 factory workflows, 105 files and about 19,500 lines in all, most of it tests.
 
 ## The agents
 
-The agents are configured in two places: what they are told, and what they are allowed to do. Most of the work went into the second.
+An agent's setup has two parts: what it is told and what it is allowed to do. I spent most of my time on the second part.
 
 **What they are told.** Ten role briefs in [`factory/roles/`](factory/roles/), each about twenty lines, and three step files in [`.claude/skills/`](.claude/skills/) (`factory-plan`, `factory-build`, `factory-review`). That is all the prompting there is. It lives in the repository, so a pull request can change it like any other file.
 
@@ -208,7 +208,7 @@ If anything is off the list, the checker posts a short fixed note, never the age
 
 ## After the pull request
 
-This is where most of the work went, and none of it runs a model. These parts are small and do not care which agent opened the pull request, so they are the parts most likely to fit a setup you already have.
+Most of my time went here, and none of it runs a model. These parts are small. They work the same whichever agent opened the pull request, so they should fit a setup you already have.
 
 ```mermaid
 flowchart TD
@@ -239,7 +239,13 @@ flowchart TD
 | The reviewer is not told who built it | The builder's model name stays out of the review prompt and the review comment | [`review_setup.sh`](.github/actions/second-review/review_setup.sh), [`merge_review.py`](.github/actions/second-review/merge_review.py) |
 | What a run used | Turns, seconds, tokens and cost at API rates, per run | [`factory-agent/action.yml`](.github/actions/factory-agent/action.yml) |
 
-Each rule came from something going wrong first. A build was refused an edit by the local guard and wrote the same file through a shell command, which is why the agents that read untrusted text now hold read-only tokens. A list of risky files treated every file nobody had thought of as safe, which is why the list was flipped. A reviewer that knew which model had built a change went easier on it, which is why it is no longer told.
+Several of these rules exist because something went wrong first:
+
+| What went wrong | The rule it led to |
+|---|---|
+| The local guard refused a build's edit, and the build wrote the same file through a shell command | Agents that read untrusted text hold read-only tokens |
+| A list of risky files treated any file I had not thought of as safe | Every file is risky unless it is on a short list |
+| The reviewer was told which model built the change, and reviewers go easier on their own kind | The reviewer is no longer told |
 
 ## Labels
 
@@ -329,20 +335,20 @@ I compared this with four public factories on December 29, 2026, and had a model
 | If you need | Look at | Why |
 |---|---|---|
 | A safe place to run an agent that writes code | [Render's template](https://github.com/render-examples/software-factory) | Each agent runs in a sandbox that can reach only a short list of hosts, and the credentials that can write to the repository stay outside it. The build step here runs a shell on a GitHub runner with open network access |
-| A reviewer from a different vendor, and evals for the agents | [Vercel's template](https://github.com/vercel-labs/eve-software-factory-template) | Both are on by default there. Here the second-vendor reviewer is built and off, and the tests cover the plumbing, not how the agents behave |
+| A reviewer from a different vendor, and evals for the agents | [Vercel's template](https://github.com/vercel-labs/eve-software-factory-template) | Both are on by default there. Here the second-vendor reviewer is built and off, and the tests cover the plumbing only |
 | Something to read in one sitting | [LaunchDarkly's write-up](https://launchdarkly.com/blog/build-a-software-factory-small-enough-to-understand/) | Closest to this in shape and much shorter |
 | Triage and spec writing | [Warp's](https://github.com/warpdotdev/oz-for-oss) | Goes deeper on both |
 
-What this one adds is the part after the review: who may merge, when it stops, and how anyone knows it is live.
+This one puts its effort into what happens after the review.
 
 ## Known gaps
 
-- **The build step has open network access** and a token that can push branches. Its command deny-list stops honest mistakes, not an agent that has been talked into something. See "What may run with a write token" in [`docs/FACTORY.md`](docs/FACTORY.md).
+- **The build step has open network access** and a token that can push branches. Its command deny-list stops honest mistakes. It does not stop an agent that has been talked into something. See "What may run with a write token" in [`docs/FACTORY.md`](docs/FACTORY.md).
 - **The reviewer reads code and cannot run it.**
 - **The live check never logs in.** It proves the site is up. It says nothing about whether the feature works.
 - **No evals for the agents themselves.**
-- **The local guard is a Claude Code hook** ([`guard.mjs`](.claude/hooks/guard.mjs)). Other agents do not run it. The pull request checks are the real boundary.
-- **Names are replaced by a script, not read from a config file.** See below.
+- **The local guard is a Claude Code hook** ([`guard.mjs`](.claude/hooks/guard.mjs)). Other agents do not run it, so rely on the pull request checks, which apply to every agent.
+- **There is no config file.** A script replaces the names instead. See below.
 - **The docs still describe the app this came from.** Names were replaced by pattern, so some sentences in the manuals read oddly.
 
 ## Make it yours
@@ -371,9 +377,9 @@ What this one adds is the part after the review: who may merge, when it stops, a
 
 **Are there milestones or sprints?** No. The unit of work is one request, one issue, one branch and one pull request. Labels say where each one is. A queue works through engineering backlog items a few at a time.
 
-**What does a run cost?** Each run reports its turns, seconds, tokens and cost at API rates. The first review measured in the original repository took 26 turns and 88 seconds, and would have cost $0.63 at API rates. That is one review of one small change, not an average.
+**What does a run cost?** Each run reports its turns, seconds, tokens and cost at API rates. The first review measured in the original repository took 26 turns and 88 seconds, and would have cost $0.63 at API rates. That is a single review of one small change, so do not read it as an average.
 
-**What is the secret sauce?** The orchestration, not the agents: which event starts which job, what each job may touch, and what must be true before a change goes live.
+**What is the secret sauce?** The orchestration. Deciding which event starts which job, what each job may touch, and what must be true before a change goes live took far more of my time than the agents did.
 
 ## Licence
 
