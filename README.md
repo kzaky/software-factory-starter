@@ -2,7 +2,7 @@
 
 [![PR Check](https://github.com/kzaky/software-factory-starter/actions/workflows/pr-check.yml/badge.svg?event=pull_request)](https://github.com/kzaky/software-factory-starter/actions/workflows/pr-check.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![Checks: 1,197](https://img.shields.io/badge/checks-1%2C197%20with%20no%20model%20key-brightgreen)
+![Checks: 1,201](https://img.shields.io/badge/checks-1%2C201%20with%20no%20model%20key-brightgreen)
 ![Runs on GitHub Actions](https://img.shields.io/badge/runs%20on-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![Agent: Claude Code Action](https://img.shields.io/badge/agent-Claude%20Code%20Action-D97757)
 ![Status: starter](https://img.shields.io/badge/status-starter-lightgrey)
@@ -30,7 +30,7 @@ It is a home-lab project. I have not run it at the scale of a large engineering 
 | | |
 |---|---|
 | **No key in this repository** | There is no model key, token or secret here. Nothing calls a model until you add your own credential as a repository secret. |
-| **You can run all of its tests without one** | 1,197 checks. None of them calls a model or the network. |
+| **You can run all of its tests without one** | 1,201 checks. None of them calls a model or the network. |
 | **The app is made up** | `backend/` and `frontend/` hold a tiny repair-job list for an imaginary bike shop. It is not hosted, and the deploy workflow deploys nothing. |
 | **The rules are a worked example** | The risk lists, role briefs and manuals were written for a larger app with integrations, client emails and a sync from an older system (called OldBook here). They are kept so you can see how specific such rules get. Replace them with yours. |
 | **The steps after the review run here, on a stub** | This repository sets `FACTORY_AGENT` to `review=stub`. The stub is a stand-in reviewer with no model and no credential. It posts a fixed comment, so the posting job, the labels, the required check and the fix-round cap run for real on every pull request. It is not a review and its comment says so. |
@@ -45,7 +45,7 @@ You need no key and no account setup:
 git clone https://github.com/kzaky/software-factory-starter && cd software-factory-starter
 pip install -r backend/requirements.txt
 
-python -m pytest .github backend -q -p no:cacheprovider      # 694 tests: scripts, workflow permissions, the app
+python -m pytest .github backend -q -p no:cacheprovider      # 698 tests: scripts, workflow permissions, the app
 node .claude/hooks/guard.check.mjs                           # 366 checks on the local guard
 bash .github/scripts/test_factory_fix_cap.sh                 # 104 checks on the fix-round cap
 node --test .github/scripts/live_check.test.mjs .github/scripts/live_check_report.test.mjs   # 33 tests
@@ -339,7 +339,15 @@ All of these live in your repository's settings, never in a file.
 
 On a public repository you also need to allow the `pull_request_target` event in the Actions policy, or "Sensitive files approved" will fail at startup ([GitHub's note](https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target)). A private repository needs nothing.
 
-You also need the Claude GitHub app on the repository, the labels above, and a branch rule on `main` that requires four checks: Tests, Frontend Type Check, Sensitive files approved, and Factory review verdict. "How it runs on GitHub" in [`docs/FACTORY.md`](docs/FACTORY.md) has the detail.
+You also need the Claude GitHub app on the repository, the labels above, and a branch rule on `main` that requires four checks: Tests, Frontend Type Check, Sensitive files approved, and Factory review verdict. A script creates the labels and writes the branch rule, and prints the steps it leaves to you:
+
+```bash
+bash scripts/setup_repo.sh --dry-run     # print what it would do
+bash scripts/setup_repo.sh               # needs the GitHub CLI, signed in as an administrator
+bash scripts/setup_repo.sh --stub        # also turn on the stub reviewer, to watch the gates with no model
+```
+
+It never sets a secret. Administrators can still merge past the rule unless you add `--enforce-admins`. "How it runs on GitHub" in [`docs/FACTORY.md`](docs/FACTORY.md) has the detail.
 
 ## Repository map
 
@@ -364,6 +372,7 @@ docs/
   factory-metrics.md    what each scorecard number means
 backend/, frontend/     the made-up app
 scripts/make_it_yours.py   replaces the owner, repository and host names
+scripts/setup_repo.sh      creates the labels and the branch rule on main
 AGENTS.md, CLAUDE.md    where every agent starts
 ```
 
@@ -401,7 +410,7 @@ This one puts its effort into what happens after the review.
 2. **Your app.** Replace `backend/` and `frontend/`. Keep a workflow named "PR Check" with jobs named "Tests" and "Frontend Type Check", or change those names where the review waits for them ([`factory-review.yml`](.github/workflows/factory-review.yml)).
 3. **Your risk lists.** Rewrite the paths in [`CODEOWNERS`](.github/CODEOWNERS) and `OWNERSHIP_RULES` in [`second_review.py`](.github/actions/second-review/second_review.py). A test keeps the two equal. Expect to rewrite the tests in `test_second_review.py` that name the example app's paths.
 4. **Your deploy.** Replace the stand-in job in [`deploy.yml`](.github/workflows/deploy.yml). Keep its name and its `paths-ignore` list.
-5. **Your settings.** Add the secrets and variables in the table above, and set `FACTORY_SCHEDULES` and `FACTORY_LIVE_CHECK` to `on` when you want the timed workflows and the live check.
+5. **Your settings.** Run `bash scripts/setup_repo.sh` for the labels and the branch rule. Add the secrets and variables in the table above, and set `FACTORY_SCHEDULES` and `FACTORY_LIVE_CHECK` to `on` when you want the timed workflows and the live check.
 6. **The words.** The verdict phrase is `READY FOR OWNER`. The briefs and manuals speak of "the owner" and "the requester". Change them to suit.
 
 ## Questions people asked
